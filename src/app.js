@@ -152,7 +152,7 @@ const revHTML=(r,noSrc)=>{const f=fr(r.f);const rep=S.replies[r.k]||r.x.rep;
 const V={};
 V.onboard=()=>{
  if(S.ob===0)
-  return `<div class="scr full splash" style="padding:0;background:var(--deep)"><div class="au breathe" style="position:absolute;inset:0"><div class="f" style="background:${field(fr('interlude'),'splash')}"></div><div class="g"></div><div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,10,14,.35),rgba(20,10,14,0) 30%,rgba(20,10,14,0) 55%,rgba(20,10,14,.7))"></div><div class="splin">
+  return `<div class="scr full splash" style="padding:0;background:var(--deep)"><div class="au" style="position:absolute;inset:0;background:url(/img/dark.jpg) 50% 40%/cover"><div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,10,14,.55),rgba(20,10,14,0) 30%,rgba(20,10,14,.1) 55%,rgba(20,10,14,.85))"></div><div class="splin">
    <p class="lab" style="color:rgba(255,255,255,.75);margin:0">log · review · share</p>
    <div><div class="wm" style="font-size:104px">ffins</div><p class="serif" style="font-size:24px;margin:16px 0 0;max-width:15em">The social home for fragrance.</p></div>
    <div style="display:grid;gap:8px;max-width:420px"><button class="pill full" data-act="ob" data-id="1" style="background:#fff;color:var(--ink)"><span>Get started</span>${ic('arrow')}</button><button class="pill" data-tab="explore" style="background:transparent">Just look around</button></div></div></div></div>`;
