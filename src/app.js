@@ -13,7 +13,7 @@ const app = document.getElementById('app');
 let ME = null;                  // {profile, logs, reviews, shelf, follows, likes} once signed in
 let V_ = 'home', A_ = null;     // current screen and its argument
 let sheet = null, tmp = {}, form = {}, ready = false, listed = false, depth = 0, STATS = {}, LIKES = {};
-let ui = { q: '', fam: '', feed: 'all', n: 20, tab: 'diary', more: 40 };
+let ui = { q: '', fam: '', feed: 'all', n: 20, tab: '', more: 40 };
 let CACHE = {}, asked = {};
 const signedIn = () => !!(ME && ME.profile);
 const own = k => ME ? ME.shelf.filter(x => x.kind === k && fr(x.frag)).map(x => x.frag) : [];
@@ -51,6 +51,9 @@ const LOADED = new Set();
 addEventListener('load', e => { if (e.target.tagName === 'IMG') LOADED.add(e.target.src) }, true);
 const img = (src, alt, cls = '') => `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" ${LOADED.has(src) ? 'decoding="sync"' : 'loading="lazy"'}>`;
 const photoOf = (l, little) => !l.photo ? '' : little ? l.thumb || (l.visibility === 'me' ? l.src : db.photoUrl(l.photo, 1)) : l.src || db.photoUrl(l.photo);
+/* where someone has photographed a perfume themselves, their photo stands in for the bottle */
+const ownPic = (u, f) => { const l = u.logs.find(l => l.photo && l.frag === f.id && !l.frag2) || u.logs.find(l => l.photo && l.frag === f.id); return l ? `<span class="pic">${img(photoOf(l, 1), '')}</span>` : pic(f) };
+const count = n => n < 1000 ? n : (n / 1000).toFixed(1).replace('.0', '') + 'K';
 const thumb = l => l.photo ? `<span class="mark">${img(photoOf(l, 1), '')}</span>` : mark(fr(l.frag));
 const AVS = ['#6B4327', '#54705A', '#7A3B4A', '#3F5A73', '#7B5A1E', '#5C4A78', '#35615F', '#8A4B2C'];
 const av = (p, lg) => { const { handle: h, avatar: a } = typeof p === 'string' ? { handle: p } : p; return `<span class="av${lg ? ' lg' : ''}" style="background:${AVS[Math.floor(seed(h)() * AVS.length)]}">${a ? img(db.photoUrl(a), '') : esc(h[0].toUpperCase())}</span>` };
@@ -84,7 +87,7 @@ const num = x => (+x).toFixed(1).replace('.0', '');
 const rate = f => { const s = STATS[f.id]; return s ? `<span class="rt1">${(+s.avg).toFixed(1)} ★</span>` : '' };
 const frow = f => `<a class="row" ${link('frag', f.id)}>${mark(f)}<span>${fname(f)}</span>${rate(f)}</a>`;
 const tile = f => `<a class="tile" ${link('frag', f.id)}>${pic(f)}<b>${esc(f.n)}</b><span class="mute sm">${esc(H[f.h].n)}</span></a>`;
-const followB = (id, h) => ME && id === db.uid ? '' : `<button class="pill s ${ME && ME.follows.includes(id) ? 'w' : ''}" data-act="follow" data-id="${id}" aria-label="${ME && ME.follows.includes(id) ? 'Unfollow' : 'Follow'} ${esc(h)}">${ME && ME.follows.includes(id) ? 'Following' : 'Follow'}</button>`;
+const followB = (id, h) => ME && id === db.uid ? '' : `<button class="pill s fol ${ME && ME.follows.includes(id) ? 'w' : ''}" data-act="follow" data-id="${id}" aria-label="${ME && ME.follows.includes(id) ? 'Unfollow' : 'Follow'} ${esc(h)}">${ME && ME.follows.includes(id) ? 'Following' : 'Follow'}</button>`;
 const prow = p => `<div class="row"><a ${link('user', p.handle)}>${av(p)}</a><a ${link('user', p.handle)}><b>${esc(p.handle)}</b></a>${followB(p.id, p.handle)}</div>`;
 const likeB = key => { const on = ME && ME.likes.includes(key), n = LIKES[key] || 0; return `<button data-act="like" data-id="${esc(key)}" aria-pressed="${!!on}" aria-label="Like${n ? `, ${plural(n, 'like')}` : ''}">${ic('heart')}${n || ''}</button>` };
 const handleOf = l => l.profiles && l.profiles.handle || ME && l.user_id === db.uid && ME.profile.handle || 'someone';
@@ -212,23 +215,36 @@ function diary(all, mine) {
     return mine && k <= today() ? `<button class="${cls}" data-act="logday" data-id="${k}" aria-label="Add a scent for ${long(k)}"><small>${i}</small></button>` : `<span class="${cls}"><small>${i}</small></span>` };
   return `<div class="cal"><div class="cm"><b>${name}</b><button class="ib" data-act="mon" data-id="${shiftM(m, -1)}" aria-label="Earlier month" ${older || mine ? '' : 'disabled'}>${ic('back')}</button><button class="ib flip" data-act="mon" data-id="${shiftM(m, 1)}" aria-label="Later month" ${newer ? '' : 'disabled'}>${ic('back')}</button></div>
   <div class="cg">${[0, 1, 2, 3, 4, 5, 6].map(i => `<span class="wd">${new Date(2023, 0, 1 + (WEEK0 + i) % 7).toLocaleDateString('en-GB', { weekday: 'short' }).slice(0, 2)}</span>`).join('')}${'<span></span>'.repeat((first.getDay() - WEEK0 + 7) % 7)}${Array.from({ length: days }, (_, i) => cell(i + 1)).join('')}</div>${mine ? '<p class="hint m0">Tap an empty day to add what you wore.</p>' : ''}</div>
-  ${list.length ? `<div class="list">${list.map(l => { const f = fr(l.frag), b = l.frag2 && fr(l.frag2); return `<a class="row drow" ${link('post', l.code)}>${thumb(l)}<span><b>${esc(f.n)}${b ? ` + ${esc(b.n)}` : ''}</b><br><span class="mute sm">${dayD(l.day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}${l.occasion ? ' · ' + esc(l.occasion) : ''}${l.visibility === 'me' ? ' · only you' : ''}</span>${l.note ? `<br><span class="serif one">${esc(l.note)}</span>` : ''}</span>${+l.rating ? `<span class="rt1">${+l.rating} ★</span>` : ''}</a>` }).join('')}</div>` : empty(`Nothing in ${name}.`)}`;
+  ${list.length ? `<div class="list">${list.map(l => { const f = fr(l.frag), b = l.frag2 && fr(l.frag2); return `<a class="row drow" ${link('post', l.code)}>${thumb(l)}<span><b>${esc(f.n)}${b ? ` + ${esc(b.n)}` : ''}</b><br><span class="mute sm">${dayD(l.day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}${l.occasion ? ' · ' + esc(l.occasion) : ''}${l.visibility === 'me' ? ' · only you' : ''}</span>${l.note ? `<span class="serif one">${esc(l.note)}</span>` : ''}</span>${+l.rating ? `<span class="rt1">${+l.rating} ★</span>` : ''}</a>` }).join('')}</div>` : empty(`Nothing in ${name}.`)}`;
 }
+/* profiles can have their own colours; the rest of the app keeps its own */
+const THEMES = {
+  blush: { bg: '#F6ECE6', panel: '#EADCD3', ink: '#2A1214', mute: '#7A5F58', line: '#E4D3C9', edge: '#D3BDB1', on: '#fff' },
+  night: { bg: '#131514', panel: '#262A27', ink: '#F2EFE9', mute: '#9DA19B', line: '#2B2F2C', edge: '#484D49', on: '#131514' },
+};
+const lookOf = () => V_ === 'user' && (CACHE['user:' + A_] || {}).look || null;
+function dress() { const k = lookOf(), t = k && THEMES[k.theme]; app.style.cssText = t ? Object.entries({ ...t, acc: k.accent }).map(([a, b]) => `--${a}:${b}`).join(';') + `;color-scheme:${k.theme === 'night' ? 'dark' : 'light'}` : ''; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t ? t.bg : '#F8F6F2' }
+const sigCard = (u, s) => { const f = fr(s.frag), b = s.frag2 && fr(s.frag2); if (!f) return ''; return `<a class="sig" ${link('frag', f.id)}>${ownPic(u, f)}<span><span class="sm">My signature${b ? ' is two at once' : ''}</span><b class="c">${esc(f.n)}${b ? ' + ' + esc(b.n) : ''}</b>${s.words ? `<span class="serif">${esc(s.words)}</span>` : ''}</span></a>` };
 function profile(u, mine) {
   const have = u.shelf.filter(x => x.kind === 'have' && fr(x.frag)), want = u.shelf.filter(x => x.kind === 'want' && fr(x.frag)), dec = u.shelf.filter(x => x.kind === 'dec' && fr(x.frag)), all = [...have, ...dec];
-  const tabs = [['diary', 'Diary', u.logs.length], ['have', 'Owns', all.length], ['want', 'Wants', want.length], ['rev', 'Reviews', u.reviews.length]], t = ui.tab;
+  const tabs = [['diary', 'Diary', u.logs.length], ['have', 'Owns', all.length], ['want', 'Wants', want.length], ['rev', 'Reviews', u.reviews.length]], k = u.look || {}, shots = [...new Map(u.logs.filter(l => l.photo && !l.again && fr(l.frag)).map(l => [l.photo, l])).values()].sort((a, b) => a.day < b.day ? 1 : -1);
+  if (shots.length) tabs.splice(k.first === 'photos' ? 0 : 1, 0, ['photos', 'Photos', 0]);
+  const t = ui.tab && tabs.some(x => x[0] === ui.tab) ? ui.tab : k.first && tabs.some(x => x[0] === k.first) ? k.first : 'diary';
   const grid = (xs, e) => xs.length ? `<div class="pgrid">${xs.map(x => tile(fr(x.frag))).join('')}</div>` : e;
   const hint = mine ? '<button class="pill s mt" data-go="search">Find perfumes</button>' : '';
-  const top = (u.top || []).map(fr).filter(Boolean), n = u.followers, fol = n === undefined || n === null ? '' : plural(n, 'follower');
-  return `<div class="prof"><div class="ptop"><div><h1 class="h1 big">${esc(u.handle)}</h1><p class="mute m0 pbtn">${fol}${fol && mine ? ' · ' : ''}${mine ? '<button class="lk" data-act="editprof">Edit profile</button>' : ''}</p></div>${mine ? `<button data-act="editprof" aria-label="Change your picture">${av(u, 1)}</button>` : av(u, 1)}</div>${u.bio ? `<p class="serif bio">${esc(u.bio)}</p>` : ''}${mine ? '' : `<div class="pbtn mt">${followB(u.id, u.handle)}</div>`}
-  ${top.length || mine ? `<div class="topf"><div class="four">${top.map(f => `<a class="fb" ${link('frag', f.id)}>${pic(f)}<span>${esc(f.n)}</span></a>`).join('')}${mine && top.length < 4 ? `<button class="fb" data-act="editprof"><span class="pic add">${ic('plus')}</span><span>Add a favourite</span></button>` : ''}</div></div>` : ''}</div>
+  const top = (u.top || []).map(fr).filter(Boolean), n = u.followers, fol = [k.cover && all.length && plural(all.length, 'bottle'), n !== undefined && n !== null && `${count(n)} ${n === 1 ? 'follower' : 'followers'}`].filter(Boolean).join(' · ');
+  const bio = u.bio ? `<p class="serif bio">${esc(u.bio)}</p>` : '', four = top.length || mine ? 1 : 0;
+  return (k.cover ? `<div class="cover">${img(db.photoUrl(k.cover), '').replace('<img', `<img style="object-position:${esc(k.at || '50% 50%')}"`)}<div class="over">${backB}${shareB}</div></div><div class="prof on"><div class="ptop">${av(u, 1)}${mine ? '' : followB(u.id, u.handle)}</div><h1 class="h1 big">${esc(u.handle)}</h1><p class="mute m0">${fol}</p>${bio}`
+    : `<div class="prof"><div class="ptop"><div><h1 class="h1 big">${esc(u.handle)}</h1><p class="mute m0 pbtn">${fol}${fol && mine ? ' · ' : ''}${mine ? '<button class="lk" data-act="editprof">Edit profile</button>' : ''}</p></div>${mine ? `<button data-act="editprof" aria-label="Change your picture">${av(u, 1)}</button>` : av(u, 1)}</div>${bio}${mine ? '' : `<div class="pbtn mt">${followB(u.id, u.handle)}</div>`}`) + `
+  ${four ? `<div class="topf"><div class="four">${top.map(f => `<a class="fb" ${link('frag', f.id)}>${ownPic(u, f)}<span>${esc(f.n)}</span></a>`).join('')}${mine && top.length < 4 ? `<button class="fb" data-act="editprof"><span class="pic add">${ic('plus')}</span><span>Add a favourite</span></button>` : ''}</div></div>` : ''}${k.sig ? sigCard(u, k.sig) : ''}</div>
   <div class="tabs" role="group" aria-label="Profile sections">${tabs.map(([k, l, n]) => `<button data-act="ptab" data-id="${k}" aria-pressed="${t === k}">${l}${n && k !== 'diary' ? ' ' + n : ''}</button>`).join('')}</div>
-  ${t === 'diary' ? u.logs.length ? diary(u.logs, mine) : empty(mine ? 'Your diary is empty. What are you wearing?' : 'Nothing here yet.', mine ? '<button class="pill s mt" data-act="log">Add a scent</button>' : '')
+  ${t === 'photos' ? `<div class="shots">${shots.map(l => `<a ${link('post', l.code)}>${img(photoOf(l), `${fr(l.frag).n}, photo by ${u.handle}`)}<span class="sm"><b>${esc(fr(l.frag).n)}</b> <span class="mute">${cap(fmt(l.day))}</span></span></a>`).join('')}</div>` : ''}
+  ${t === 'photos' ? '' : t === 'diary' ? u.logs.length ? diary(u.logs, mine) : empty(mine ? 'Your diary is empty. What are you wearing?' : 'Nothing here yet.', mine ? '<button class="pill s mt" data-act="log">Add a scent</button>' : '')
       : t === 'have' ? grid(all, empty(mine ? 'Open any perfume and tap “I own it”.' : 'Nothing here yet.', hint)) : t === 'want' ? grid(want, empty(mine ? 'Open any perfume and tap “I want it”.' : 'Nothing here yet.', hint))
         : u.reviews.map(r => reviewCard({ ...r, handle: u.handle, avatar: u.avatar }, 1)).join('') || empty(mine ? 'Open any perfume and tap “Rate it”.' : 'Nothing here yet.', hint)}`;
 }
 V.you = () => { const n = use('me:followers', async () => { const n = await db.followers(db.uid); return n === null ? null : { n } }); return `<div class="scr">${hd(`<button class="ib" data-act="copyme" aria-label="Copy your profile link">${ic('share')}</button>`, `<button class="ib" data-go="settings" aria-label="Settings">${ic('gear')}</button>`)}${upgradeCard()}${profile({ ...ME.profile, id: db.uid, logs: ME.logs, reviews: ME.reviews, shelf: ME.shelf, followers: n && n.n }, 1)}</div>` };
-V.user = () => { if (signedIn() && A_ === ME.profile.handle.toLowerCase()) return V.you(); const u = use('user:' + A_, async () => { const p = await db.person(A_); if (p && p.logs) Object.assign(LIKES, await db.likeCounts(p.logs.map(x => 'l:' + x.id))); return p }); return `<div class="scr">${hd(backB, shareB)}${wait(u) || (u.missing ? empty(`Nobody is called ${esc(A_)}.`, '<button class="pill s mt" data-go="search">Search</button>') : profile(u) + `<p class="alt sm"><button class="lk mute" data-act="report" data-id="u:${u.id}" data-photo="${u.avatar ? 1 : 0}">Report this profile</button></p>`)}</div>` };
+V.user = () => { if (signedIn() && A_ === ME.profile.handle.toLowerCase()) return V.you(); const u = use('user:' + A_, async () => { const p = await db.person(A_); if (p && p.logs) Object.assign(LIKES, await db.likeCounts(p.logs.map(x => 'l:' + x.id))); return p }); return `<div class="scr${u && u.look && u.look.cover ? ' covered' : ''}">${u && u.look && u.look.cover ? '' : hd(backB, shareB)}${wait(u) || (u.missing ? empty(`Nobody is called ${esc(A_)}.`, '<button class="pill s mt" data-go="search">Search</button>') : profile(u) + `<p class="alt sm"><button class="lk mute" data-act="report" data-id="u:${u.id}" data-photo="${u.avatar ? 1 : 0}">Report this profile</button></p>`)}</div>` };
 
 const myLog = code => ME && ME.logs.find(l => l.code === code);
 const getPost = () => myLog(A_) || use('post:' + A_, () => db.post(A_).then(async p => { if (p && p.id) Object.assign(LIKES, await db.likeCounts(['l:' + p.id])); return p }));
@@ -319,7 +335,7 @@ function draw(top) {
     h += `<nav aria-label="Main"><span class="wm navwm">ffins</span>${tb('home', 'Home', 'home')}${tb('search', 'Search', 'search')}<button class="plus" data-act="log">${ic('plus')}<span>Add</span></button>${signedIn() ? tb('you', 'You', 'user') : tb('login', 'Log in', 'user')}</nav>` }
   if (sheet) h += `<div class="shade" data-act="shade"><div class="sheet${sheet !== lastSheet ? ' anim' : ''}" role="dialog" aria-modal="true" aria-label="${sheet}"><div class="sh-top"><button class="ib" data-act="close" aria-label="Close">${ic('x')}</button></div>${SHEETS[sheet]()}</div></div>`;
   if (inDemo) h += `<div class="demobar"><span>Demo. The people and reviews are made up.</span><button data-act="leavedemo">Exit</button></div>`;
-  app.className = (full ? 'v-full' : '') + (inDemo ? ' indemo' : ''); app.innerHTML = h;
+  app.className = (full ? 'v-full' : '') + (inDemo ? ' indemo' : ''); app.innerHTML = h; dress();
   const s2 = app.querySelector('.scr'); if (s2) s2.scrollTop = y; const s3 = app.querySelector('.sheet'); if (s3) s3.scrollTop = sy;
   if (!top) app.querySelectorAll('.rail').forEach((r, i) => { if (ry[i]) r.scrollLeft = ry[i] });
   if (fk && !top) { const el = app.querySelector(`[data-in="${fk}"]`); if (el && el.type !== 'date') { el.focus({ preventScroll: true }); try { el.setSelectionRange(pos, pos) } catch { } } }
@@ -411,7 +427,7 @@ const ACT = {
   async native() { if (!tmp.img) return; const l = ME.logs.find(x => x.id === tmp.id), url = l.visibility === 'all' ? shareLink(l) : location.origin; try { const b = await blobOf(), file = new File([b], 'ffins.' + (b.type === 'image/png' ? 'png' : 'jpg'), { type: b.type }); await navigator.share(navigator.canShare && navigator.canShare({ files: [file] }) ? { files: [file], text: url } : { url }) } catch (e) { if (e.name !== 'AbortError') toast('Sharing didn’t open. Save the picture instead.') } },
   async gpick(t) { form.pick = t.dataset.id; draw(); const l = getPost(); if (l.user_id !== db.uid) await db.guess(l.id, form.pick); CACHE['gs:' + l.id] = await db.guessStats(l.id); draw() },
 };
-app.addEventListener('click', e => { const t = e.target.closest('[data-act],[data-go]'); if (!t || e.metaKey || e.ctrlKey) return; if (t.dataset.go) { e.preventDefault(); if (t.closest('.sheet') && !t.closest('.shade')) return; if (V_ === 'signup' || V_ === 'login') { const k = form.email; go(t.dataset.go, t.dataset.a || null); form.email = k; if (k) draw(); return } if (t.dataset.go === 'you' || t.dataset.go === 'user') ui.tab = 'diary'; go(t.dataset.go, t.dataset.a || null); return } ACT[t.dataset.act](t, e) });
+app.addEventListener('click', e => { const t = e.target.closest('[data-act],[data-go]'); if (!t || e.metaKey || e.ctrlKey) return; if (t.dataset.go) { e.preventDefault(); if (t.closest('.sheet') && !t.closest('.shade')) return; if (V_ === 'signup' || V_ === 'login') { const k = form.email; go(t.dataset.go, t.dataset.a || null); form.email = k; if (k) draw(); return } if (t.dataset.go === 'you' || t.dataset.go === 'user') ui.tab = ''; go(t.dataset.go, t.dataset.a || null); return } ACT[t.dataset.act](t, e) });
 app.addEventListener('input', e => { const k = e.target.dataset.in; if (!k || e.target.type === 'file') return; if (k === 'zoom') { zoom(tmp.crop, +e.target.value); recrop(); return } let v = e.target.value;
   if (k === 'handle') { const c = v.toLowerCase().replace(/[^a-z0-9._]/g, ''); if (c !== v) e.target.value = c; form.handle = c; return }
   if (k === 't' || k === 'bio') { tmp[k] = v; return } if (k === 'day') { if (v && v <= today()) tmp.day = v; draw(); return }

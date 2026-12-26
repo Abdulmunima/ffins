@@ -159,6 +159,7 @@ spice|Spicebomb Extreme|spi|Tobacco tob,Vanilla van,Cinnamon spi,Black pepper sp
 |Do Son|wfl|Orange blossom wfl,Tuberose wfl,Iris flo,Musk msk
 |Tam Dao|dry|Sandalwood dry,Cypress grn,Cedar dry
 #Jo Malone London
+|Red Roses|ros|Lemon cit,Mint grn,Violet leaf grn,Rose ros
 |Wood Sage & Sea Salt|aq|Ambrette msk,Sea salt aq,Sage grn
 |English Pear & Freesia|fru|Pear fru,Freesia flo,Patchouli ear
 |Lime Basil & Mandarin|cit|Mandarin cit,Lime cit,Basil grn
