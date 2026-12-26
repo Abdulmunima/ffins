@@ -49,6 +49,7 @@ export const db = {
   wantedHandle: async () => { const { data } = await sb.auth.getUser(); return data.user && data.user.user_metadata && data.user.user_metadata.handle || ''; },
   deleteMe: () => w(sb.rpc('delete_my_account')),
   handleFree: async h => { const r = await w(sb.from('profiles').select('id').eq('handle', h).maybeSingle()); return r.error ? null : !r.data || r.data.id === db.uid; },
+  saveAbout: x => w(sb.from('profiles').update({ bio: x.bio || null, top: x.top }).eq('id', db.uid)),
   // private: only its owner can read these
   saveCity: c => w(sb.from('private_details').upsert({ user_id: db.uid, city: c || null, updated_at: new Date().toISOString() })),
   saveHidden: ids => w(sb.from('private_details').upsert({ user_id: db.uid, hidden: ids.slice(-500), updated_at: new Date().toISOString() })),
@@ -57,7 +58,7 @@ export const db = {
   // everything that belongs to the person signed in
   async mine() {
     const u = db.uid, all = await Promise.all([
-      rd(sb.from('profiles').select('handle,created_at').eq('id', u)),
+      rd(sb.from('profiles').select('handle,created_at,bio,top').eq('id', u)),
       rd(sb.from('logs').select(POST).eq('user_id', u).order('day', { ascending: false }).order('created_at', { ascending: false })),
       rd(sb.from('reviews').select('*').eq('user_id', u).order('updated_at', { ascending: false })),
       rd(sb.from('shelf').select('frag,kind').eq('user_id', u).order('created_at', { ascending: false })),
@@ -96,7 +97,7 @@ export const db = {
   comments: id => rd(sb.from('comments').select('*,profiles(handle)').eq('log_id', id).order('created_at').limit(200)),
   people: q => { let s = sb.from('profiles').select('id,handle'); if (q) s = s.ilike('handle', '%' + q.replace(/[^a-z0-9._]/g, '').replace(/_/g, '\\_') + '%'); return rd(s.order('created_at', { ascending: false }).limit(20)); },
   async person(h) {
-    const p = await rd(sb.from('profiles').select('id,handle,created_at').eq('handle', h)); if (!p) return null; if (!p[0]) return { missing: 1 };
+    const p = await rd(sb.from('profiles').select('id,handle,created_at,bio,top').eq('handle', h)); if (!p) return null; if (!p[0]) return { missing: 1 };
     const id = p[0].id, all = await Promise.all([
       rd(sb.from('logs').select(POST).eq('user_id', id).eq('visibility', 'all').order('day', { ascending: false }).limit(60)),
       rd(sb.from('reviews').select('*').eq('user_id', id).order('updated_at', { ascending: false }).limit(60)),

@@ -53,7 +53,7 @@ export function picksFor(me, also, stats, n = 18) {
     const bad = Math.max(0, ...nots.map(([id, w]) => dot(v, VEC.get(id)) * Math.min(1, -w))), p = people.get(f.id), src = fr(sims[0][0]);
     const s = like - bad * .6 + (p ? Math.min(p.s, 4) * .3 : 0) + crowd(stats[f.id]); if (s < .25) continue;
     const from = p && fr(p.top.src);
-    out.push({ f, s, why: from ? `${p.top.people} people who love ${from.n} love this too` : `Because you like ${src.n}. ${smells(f, src)}` });
+    out.push({ f, s, short: from ? `${p.top.people} fans of ${from.n} love it` : `Like ${src.n}`, why: from ? `${p.top.people} people who love ${from.n} love this too` : `Because you like ${src.n}. ${smells(f, src)}` });
   }
   return spread(out.sort((a, b) => b.s - a.s), n).sort((a, b) => b.s - a.s);
 }
