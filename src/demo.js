@@ -43,8 +43,8 @@ const ABOUT = {
 const PIC = n => `/img/demo/${n}.jpg`;
 const FACE = { lina: PIC('lina'), sama: PIC('sama') };
 const LOOK = {
-  lina: { cover: PIC('shelf'), at: '50% 45%', theme: 'blush', accent: '#7A2A30', first: 'photos', sig: { frag: MIEL, words: 'Worn more than everything else I own. Still not bored.' } },
-  sama: { cover: PIC('satin-cover'), at: '50% 55%', theme: 'night', accent: '#E0943C', first: 'diary', sig: { frag: JAZZ, frag2: STEM, words: 'Dessert next to a fireplace.' } },
+  lina: { cover: PIC('shelf'), at: '50% 45%', theme: 'blush', accent: 'red', first: 'photos', sig: { frag: MIEL, words: 'Worn more than everything else I own. Still not bored.' } },
+  sama: { cover: PIC('satin-cover'), at: '50% 55%', theme: 'night', accent: 'amber', first: 'diary', sig: { frag: JAZZ, frag2: STEM, words: 'Dessert next to a fireplace.' } },
 };
 const FANS = { lina: 1236, sama: 4790 };   // followers beyond the people in the demo
 const NAMES = Object.keys(PEOPLE), uid = h => 'demo-' + h, who = id => id.slice(5);
@@ -192,8 +192,8 @@ export const demoDb = {
   uid: ME, email: 'demo@example.com', anon: false, use() { }, session: () => ok(ME), onAuth() { },
   signUp: () => ok({}), signIn: () => ok({}), signOut: async () => { leaveDemo(); return {} }, forgot: () => ok({}), setPassword: () => ok({}), upgrade: () => ok({}), wantedHandle: () => ok(''), deleteMe: async () => { leaveDemo(); return {} },
   photoUrl: x => x,
-  handleFree: h => ok(h === S.handle || !NAMES.includes(h)), saveProfile: h => { S.handle = h; return ok(save()) }, async saveAbout(x, blob) { S.bio = x.bio; S.top = x.top; S.avatar = blob ? await dataUrl(blob) : x.avatar || null; save(); return { data: { avatar: S.avatar } } }, saveCity: c => { S.city = c; return ok(save()) }, saveHidden: ids => { S.hidden = ids; return ok(save()) },
-  mine: () => ok({ profile: { handle: S.handle, created_at: joined(ME), bio: S.bio, top: S.top, avatar: S.avatar }, city: S.city, hidden: S.hidden, logs: S.logs.filter(l => l.user_id === ME).sort(byDay).map(post), reviews: S.reviews.filter(r => r.user_id === ME).sort(recent), shelf: shelfOf(ME), follows: S.follows.filter(x => x[0] === ME).map(x => x[1]), likes: S.likes.filter(x => x[0] === ME).map(x => x[1]) }),
+  handleFree: h => ok(h === S.handle || !NAMES.includes(h)), saveProfile: h => { S.handle = h; return ok(save()) }, async saveAbout(x, blob) { S.bio = x.bio; S.top = x.top; S.avatar = blob ? await dataUrl(blob) : x.avatar || null; save(); return { data: { avatar: S.avatar } } }, async saveLook(look, cover, blob) { S.look = look; S.cover = blob ? await dataUrl(blob) : cover || null; save(); return { data: { cover: S.cover } } }, saveCity: c => { S.city = c; return ok(save()) }, saveHidden: ids => { S.hidden = ids; return ok(save()) },
+  mine: () => ok({ profile: { handle: S.handle, created_at: joined(ME), bio: S.bio, top: S.top, avatar: S.avatar, cover: S.cover || null, look: S.look || null }, city: S.city, hidden: S.hidden, logs: S.logs.filter(l => l.user_id === ME).sort(byDay).map(post), reviews: S.reviews.filter(r => r.user_id === ME).sort(recent), shelf: shelfOf(ME), follows: S.follows.filter(x => x[0] === ME).map(x => x[1]), likes: S.likes.filter(x => x[0] === ME).map(x => x[1]) }),
   setFollow: (t, on) => toggle('follows', [ME, t], on), setShelf: (f, k, on) => toggle('shelf', [ME, f, k], on), setLike: (i, on) => toggle('likes', [ME, i], on),
   async saveLog(row, old, pic) { if (pic) { row.photo = await dataUrl(pic.big); row.thumb = await dataUrl(pic.small) } let l = S.logs.find(x => old ? x.id === old : x.user_id === ME && x.day === row.day && x.frag === row.frag); if (l) Object.assign(l, row); else { l = { ...row, id: id(), user_id: ME, created_at: now() }; l.code = l.id; S.logs.push(l) } if (!l.photo) l.thumb = null; save(); return { data: post(l) } },
   deleteLog: ({ id: i }) => { S.logs = S.logs.filter(l => l.id !== i); return ok(save()) },
@@ -211,7 +211,7 @@ export const demoDb = {
   post: code => { const l = S.logs.find(x => x.code === code); return ok(l ? post(l) : { missing: 1 }) },
   comments: i => ok(S.comments.filter(c => c.log_id === i).sort((a, b) => a.created_at.localeCompare(b.created_at)).map(named)),
   people: q => ok(NAMES.map(h => ({ id: uid(h), handle: handle(uid(h)), avatar: face(uid(h)) })).filter(p => p.handle.includes(q || ''))),
-  async person(h) { const n = NAMES.find(x => handle(uid(x)) === h); if (!n) return { missing: 1 }; const u = uid(n); return { id: u, handle: h, created_at: joined(u), bio: u === ME ? S.bio : ABOUT[n][0], top: u === ME ? S.top : ABOUT[n][1], avatar: face(u), look: LOOK[n] || null, logs: S.logs.filter(l => l.user_id === u && l.visibility === 'all').sort(byDay).map(post), reviews: S.reviews.filter(r => r.user_id === u).sort(recent), shelf: shelfOf(u), followers: await demoDb.followers(u) } },
+  async person(h) { const n = NAMES.find(x => handle(uid(x)) === h); if (!n) return { missing: 1 }; const u = uid(n); return { id: u, handle: h, created_at: joined(u), bio: u === ME ? S.bio : ABOUT[n][0], top: u === ME ? S.top : ABOUT[n][1], avatar: face(u), ...(u === ME ? { look: S.look || null, cover: S.cover || null } : { look: LOOK[n] || null, cover: (LOOK[n] || {}).cover || null, at: (LOOK[n] || {}).at }), logs: S.logs.filter(l => l.user_id === u && l.visibility === 'all').sort(byDay).map(post), reviews: S.reviews.filter(r => r.user_id === u).sort(recent), shelf: shelfOf(u), followers: await demoDb.followers(u) } },
   followers: u => ok(S.follows.filter(x => x[1] === u).length + (FANS[who(u)] || 0)),
   guess(log_id, pick) { const l = S.logs.find(x => x.id === log_id); S.guesses.push([log_id, pick === l.frag]); return ok(save()) },
   guessStats(i) { const g = S.guesses.filter(x => x[0] === i), n = 4 + Math.floor(seed(i)() * 9), r = Math.floor(n * .6); return ok({ n: n + g.length, right: r + g.filter(x => x[1]).length }) },

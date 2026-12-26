@@ -1,7 +1,7 @@
 // Choosing a photo, then moving and zooming it inside its frame.
 // The result is redrawn on a canvas, so the file we save is small and carries nothing
 // from the original: no location, no camera, no date.
-export const SHAPES = { post: { w: 1080, h: 1350 }, face: { w: 400, h: 400 } };
+export const SHAPES = { post: { w: 1080, h: 1350 }, face: { w: 400, h: 400 }, cover: { w: 1350, h: 928 } };
 
 export function openPhoto(file, shape) {
   return new Promise((done, fail) => {

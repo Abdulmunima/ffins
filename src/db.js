@@ -79,6 +79,12 @@ export const db = {
     const r = await w(sb.from('profiles').update({ bio: x.bio || null, top: x.top, avatar }).eq('id', db.uid));
     if (r.error) { if (blob) drop('photos', avatar); return r; } if (old && old !== avatar) drop('photos', old); return { data: { avatar } };
   },
+  // cover photo, colours, signature and what opens first
+  async saveLook(look, cover, blob, old) {
+    if (blob) { const u = await upload('photos', blob); if (u.error) return u; cover = u.path; }
+    const r = await w(sb.from('profiles').update({ look, cover: cover || null }).eq('id', db.uid));
+    if (r.error) { if (blob) drop('photos', cover); return r; } if (old && old !== cover) drop('photos', old); return { data: { cover: cover || null } };
+  },
   // private: only its owner can read these
   saveCity: c => w(sb.from('private_details').upsert({ user_id: db.uid, city: c || null, updated_at: new Date().toISOString() })),
   saveHidden: ids => w(sb.from('private_details').upsert({ user_id: db.uid, hidden: ids.slice(-500), updated_at: new Date().toISOString() })),
@@ -87,7 +93,7 @@ export const db = {
   // everything that belongs to the person signed in
   async mine() {
     const u = db.uid, all = await Promise.all([
-      rd(sb.from('profiles').select('handle,created_at,bio,top,avatar').eq('id', u)),
+      rd(sb.from('profiles').select('handle,created_at,bio,top,avatar,cover,look').eq('id', u)),
       rd(sb.from('logs').select(POST).eq('user_id', u).order('day', { ascending: false }).order('created_at', { ascending: false })),
       rd(sb.from('reviews').select('*').eq('user_id', u).order('updated_at', { ascending: false })),
       rd(sb.from('shelf').select('frag,kind').eq('user_id', u).order('created_at', { ascending: false })),
@@ -121,7 +127,7 @@ export const db = {
   report: (item, reason) => w(sb.from('reports').insert({ item, reason, user_id: db.uid })),
   // admins only; the database checks
   openReports: () => rd(sb.rpc('open_reports')),
-  async settle(x, act) { const path = x.about && (x.about.photo || x.item[0] === 'u' && x.about.avatar), r = await w(sb.rpc('settle_report', { what: x.item, act })); if (!r.error && act !== 'keep' && path) await drop('photos', path); return r; },
+  async settle(x, act) { const a = x.about || {}, paths = (x.item[0] === 'u' ? [a.avatar, a.cover] : [a.photo]).filter(Boolean), r = await w(sb.rpc('settle_report', { what: x.item, act })); if (!r.error && act !== 'keep') await Promise.all(paths.map(p => drop('photos', p))); return r; },
   claim: (house, note) => w(sb.from('interest').insert({ kind: 'claim', target: house, note, user_id: db.uid })),
 
   // public reads
@@ -135,7 +141,7 @@ export const db = {
   comments: id => rd(sb.from('comments').select('*,profiles(handle,avatar)').eq('log_id', id).order('created_at').limit(200)),
   people: q => { let s = sb.from('profiles').select('id,handle,avatar'); if (q) s = s.ilike('handle', '%' + q.replace(/[^a-z0-9._]/g, '').replace(/_/g, '\\_') + '%'); return rd(s.order('created_at', { ascending: false }).limit(20)); },
   async person(h) {
-    const p = await rd(sb.from('profiles').select('id,handle,created_at,bio,top,avatar').eq('handle', h)); if (!p) return null; if (!p[0]) return { missing: 1 };
+    const p = await rd(sb.from('profiles').select('id,handle,created_at,bio,top,avatar,cover,look').eq('handle', h)); if (!p) return null; if (!p[0]) return { missing: 1 };
     const id = p[0].id, all = await Promise.all([
       rd(sb.from('logs').select(POST).eq('user_id', id).eq('visibility', 'all').order('day', { ascending: false }).limit(60)),
       rd(sb.from('reviews').select('*').eq('user_id', id).order('updated_at', { ascending: false }).limit(60)),
