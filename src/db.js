@@ -22,7 +22,24 @@ const say = e => {
 };
 const w = async p => { try { const r = await p; if (r.error) { console.warn('ffins:', r.error.message); return { error: say(r.error) }; } return { data: r.data }; } catch (e) { return { error: say(e) }; } };
 const rd = async p => { const r = await w(p); return r.error ? null : r.data; };
-const POST = '*,profiles(handle),comments(count)';
+const POST = '*,profiles(handle,avatar),comments(count)';
+
+// Photos: public posts and profile pictures sit in an open bucket; "Only me" posts in one only their owner can read.
+// Each post photo is saved twice, full size and small (the small one fills calendars and lists).
+const bucket = v => v === 'me' ? 'private-photos' : 'photos', small = p => p.replace('.jpg', '-s.jpg');
+async function upload(bk, big, little) {
+  const path = `${db.uid}/${crypto.randomUUID()}.jpg`, o = { contentType: 'image/jpeg', cacheControl: '31536000' };
+  const rs = await Promise.all([w(sb.storage.from(bk).upload(path, big, o)), ...(little ? [w(sb.storage.from(bk).upload(small(path), little, o))] : [])]), bad = rs.find(x => x.error);
+  if (bad) { drop(bk, path); return { error: bad.error.startsWith('No connection') ? bad.error : 'Your photo didn’t upload. Please try again.' }; } return { path };
+}
+const drop = (bk, path) => w(sb.storage.from(bk).remove([path, small(path)]));
+const grab = async (bk, path) => { const r = await w(sb.storage.from(bk).download(path)); return r.data || null; };
+// private pictures open through links that stop working after a week
+async function withSrc(logs) {
+  const ls = logs.filter(l => l.photo && l.visibility === 'me'); if (!ls.length) return logs;
+  const r = await rd(sb.storage.from('private-photos').createSignedUrls(ls.flatMap(l => [l.photo, small(l.photo)]), 604800)), by = Object.fromEntries((r || []).map(x => [x.path, x.signedUrl]));
+  for (const l of ls) { l.src = by[l.photo]; l.thumb = by[small(l.photo)]; } return logs;
+}
 
 export const db = {
   uid: null, email: null, anon: false,
@@ -47,9 +64,21 @@ export const db = {
     const b = await w(sb.auth.updateUser({ password })); if (!b.error) { this.email = email; this.anon = false; } return b;
   },
   wantedHandle: async () => { const { data } = await sb.auth.getUser(); return data.user && data.user.user_metadata && data.user.user_metadata.handle || ''; },
-  deleteMe: () => w(sb.rpc('delete_my_account')),
+  // files first: once the account is gone nobody could remove them
+  async deleteMe() {
+    for (const bk of ['photos', 'private-photos']) for (;;) {
+      const l = await w(sb.storage.from(bk).list(db.uid, { limit: 500 })); if (l.error) return l; if (!l.data.length) break;
+      const x = await w(sb.storage.from(bk).remove(l.data.map(f => db.uid + '/' + f.name))); if (x.error) return x; if (!x.data.length) return { error: 'We couldn’t delete your photos. Please try again.' };
+    }
+    return w(sb.rpc('delete_my_account'));
+  },
+  photoUrl: (path, little) => sb.storage.from('photos').getPublicUrl(little ? small(path) : path).data.publicUrl,
   handleFree: async h => { const r = await w(sb.from('profiles').select('id').eq('handle', h).maybeSingle()); return r.error ? null : !r.data || r.data.id === db.uid; },
-  saveAbout: x => w(sb.from('profiles').update({ bio: x.bio || null, top: x.top }).eq('id', db.uid)),
+  async saveAbout(x, blob, old) {
+    let avatar = x.avatar || null; if (blob) { const u = await upload('photos', blob); if (u.error) return u; avatar = u.path; }
+    const r = await w(sb.from('profiles').update({ bio: x.bio || null, top: x.top, avatar }).eq('id', db.uid));
+    if (r.error) { if (blob) drop('photos', avatar); return r; } if (old && old !== avatar) drop('photos', old); return { data: { avatar } };
+  },
   // private: only its owner can read these
   saveCity: c => w(sb.from('private_details').upsert({ user_id: db.uid, city: c || null, updated_at: new Date().toISOString() })),
   saveHidden: ids => w(sb.from('private_details').upsert({ user_id: db.uid, hidden: ids.slice(-500), updated_at: new Date().toISOString() })),
@@ -58,32 +87,41 @@ export const db = {
   // everything that belongs to the person signed in
   async mine() {
     const u = db.uid, all = await Promise.all([
-      rd(sb.from('profiles').select('handle,created_at,bio,top').eq('id', u)),
+      rd(sb.from('profiles').select('handle,created_at,bio,top,avatar').eq('id', u)),
       rd(sb.from('logs').select(POST).eq('user_id', u).order('day', { ascending: false }).order('created_at', { ascending: false })),
       rd(sb.from('reviews').select('*').eq('user_id', u).order('updated_at', { ascending: false })),
       rd(sb.from('shelf').select('frag,kind').eq('user_id', u).order('created_at', { ascending: false })),
       rd(sb.from('follows').select('target').eq('user_id', u).eq('kind', 'user')),
       rd(sb.from('likes').select('item').eq('user_id', u)),
       rd(sb.from('private_details').select('city,hidden').eq('user_id', u)),
+      rd(sb.from('admins').select('user_id')),
     ]);
     if (all.includes(null)) return null;
-    const [p, logs, reviews, shelf, follows, likes, priv] = all;
-    return { profile: p[0] || null, city: priv[0] && priv[0].city || '', hidden: priv[0] && priv[0].hidden || [], logs, reviews, shelf, follows: follows.map(x => x.target), likes: likes.map(x => x.item) };
+    const [p, logs, reviews, shelf, follows, likes, priv, adm] = all; await withSrc(logs);
+    return { profile: p[0] || null, admin: !!adm.length, city: priv[0] && priv[0].city || '', hidden: priv[0] && priv[0].hidden || [], logs, reviews, shelf, follows: follows.map(x => x.target), likes: likes.map(x => x.item) };
   },
   setFollow: (id, on) => on ? w(sb.from('follows').upsert({ user_id: db.uid, kind: 'user', target: id })) : w(sb.from('follows').delete().match({ user_id: db.uid, kind: 'user', target: id })),
   setShelf: (frag, kind, on) => on ? w(sb.from('shelf').upsert({ user_id: db.uid, frag, kind }, { ignoreDuplicates: true })) : w(sb.from('shelf').delete().match({ user_id: db.uid, frag, kind })),
   setLike: (item, on) => on ? w(sb.from('likes').upsert({ user_id: db.uid, item }, { ignoreDuplicates: true })) : w(sb.from('likes').delete().match({ user_id: db.uid, item })),
-  saveLog(row, id) {
-    row = { ...row, user_id: db.uid };
-    return w((id ? sb.from('logs').update(row).eq('id', id) : sb.from('logs').upsert(row, { onConflict: 'user_id,day,frag' })).select(POST).single());
+  // pic: {big, small} for a new photo. old: the post being changed, so its files can move or go
+  async saveLog(row, id, pic, old) {
+    row = { ...row, user_id: db.uid }; const bk = bucket(row.visibility), was = old && old.photo, obk = old && bucket(old.visibility);
+    if (!pic && row.photo && was && obk !== bk) { const [a, b] = await Promise.all([grab(obk, was), grab(obk, small(was))]); if (!a) return { error: 'We couldn’t move your photo. Please try again.' }; pic = { big: a, small: b || a }; }
+    let fresh = null; if (pic) { const u = await upload(bk, pic.big, pic.small); if (u.error) return u; row.photo = fresh = u.path; }
+    const r = await w((id ? sb.from('logs').update(row).eq('id', id) : sb.from('logs').upsert(row, { onConflict: 'user_id,day,frag' })).select(POST).single());
+    if (r.error) { if (fresh) drop(bk, fresh); return r; } if (was && was !== row.photo) drop(obk, was);
+    await withSrc([r.data]); return r;
   },
-  deleteLog: id => w(sb.from('logs').delete().eq('id', id)),
+  async deleteLog(l) { const r = await w(sb.from('logs').delete().eq('id', l.id)); if (!r.error && l.photo) await drop(bucket(l.visibility), l.photo); return r; },
   saveReview: row => w(sb.from('reviews').upsert({ ...row, user_id: db.uid, updated_at: new Date().toISOString() }).select().single()),
   deleteReview: frag => w(sb.from('reviews').delete().match({ user_id: db.uid, frag })),
   addFrag: (name, house, family) => w(sb.from('fragrances').insert({ name, house, family: family || null, created_by: db.uid }).select().single()),
   comment: (log_id, body) => w(sb.from('comments').insert({ log_id, body, user_id: db.uid })),
   deleteComment: id => w(sb.from('comments').delete().eq('id', id)),
   report: (item, reason) => w(sb.from('reports').insert({ item, reason, user_id: db.uid })),
+  // admins only; the database checks
+  openReports: () => rd(sb.rpc('open_reports')),
+  async settle(x, act) { const path = x.about && (x.about.photo || x.item[0] === 'u' && x.about.avatar), r = await w(sb.rpc('settle_report', { what: x.item, act })); if (!r.error && act !== 'keep' && path) await drop('photos', path); return r; },
   claim: (house, note) => w(sb.from('interest').insert({ kind: 'claim', target: house, note, user_id: db.uid })),
 
   // public reads
@@ -92,12 +130,12 @@ export const db = {
   likeCounts: async items => { if (!items.length) return {}; const r = await rd(sb.from('like_counts').select('*').in('item', items)); return Object.fromEntries((r || []).map(x => [x.item, x.n])); },
   feed: (ids, n) => { if (ids && !ids.length) return Promise.resolve([]); let q = sb.from('logs').select(POST).eq('visibility', 'all'); if (ids) q = q.in('user_id', ids); return rd(q.order('created_at', { ascending: false }).limit(n)); },
   alsoLove: ids => rd(sb.rpc('also_love', { mine: ids })),
-  fragReviews: frag => rd(sb.from('reviews').select('*,profiles(handle)').eq('frag', frag).order('updated_at', { ascending: false }).limit(50)),
+  fragReviews: frag => rd(sb.from('reviews').select('*,profiles(handle,avatar)').eq('frag', frag).order('updated_at', { ascending: false }).limit(50)),
   async post(code) { const r = await rd(sb.from('logs').select(POST).eq('code', code)); return r && (r[0] || { missing: 1 }); },
-  comments: id => rd(sb.from('comments').select('*,profiles(handle)').eq('log_id', id).order('created_at').limit(200)),
-  people: q => { let s = sb.from('profiles').select('id,handle'); if (q) s = s.ilike('handle', '%' + q.replace(/[^a-z0-9._]/g, '').replace(/_/g, '\\_') + '%'); return rd(s.order('created_at', { ascending: false }).limit(20)); },
+  comments: id => rd(sb.from('comments').select('*,profiles(handle,avatar)').eq('log_id', id).order('created_at').limit(200)),
+  people: q => { let s = sb.from('profiles').select('id,handle,avatar'); if (q) s = s.ilike('handle', '%' + q.replace(/[^a-z0-9._]/g, '').replace(/_/g, '\\_') + '%'); return rd(s.order('created_at', { ascending: false }).limit(20)); },
   async person(h) {
-    const p = await rd(sb.from('profiles').select('id,handle,created_at,bio,top').eq('handle', h)); if (!p) return null; if (!p[0]) return { missing: 1 };
+    const p = await rd(sb.from('profiles').select('id,handle,created_at,bio,top,avatar').eq('handle', h)); if (!p) return null; if (!p[0]) return { missing: 1 };
     const id = p[0].id, all = await Promise.all([
       rd(sb.from('logs').select(POST).eq('user_id', id).eq('visibility', 'all').order('day', { ascending: false }).limit(60)),
       rd(sb.from('reviews').select('*').eq('user_id', id).order('updated_at', { ascending: false }).limit(60)),
