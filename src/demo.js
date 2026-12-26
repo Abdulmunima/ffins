@@ -3,16 +3,14 @@
 import { F, fr } from './catalog.js';
 import { seed } from './share.js';
 
-const KEY = 'ffins-demo-3', store = sessionStorage;
+const KEY = 'ffins-demo-4', store = sessionStorage;
 if (location.pathname === '/demo' || new URLSearchParams(location.search).has('demo')) { if (!store.getItem(KEY)) store.setItem(KEY, '{}'); if (location.pathname === '/demo') history.replaceState(null, '', '/'); }
 export const inDemo = !!store.getItem(KEY);
 export const leaveDemo = () => { store.removeItem(KEY); location.href = '/' };
 
 const ago = (d, h = 0) => new Date(Date.now() - d * 864e5 - h * 36e5), pad = n => String(n).padStart(2, '0');
 const day = d => { const x = ago(d); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}` };
-const MFK = 'maison-francis-kurkdjian-', LO = 'lattafa-oud-for-glory-bade-e-al-oud', FIRE = 'maison-margiela-replica-by-the-fireplace', JAZZ = 'maison-margiela-replica-jazz-club', CLUB = 'armaf-club-de-nuit-intense-man', ANGEL = 'kilian-angels-share', VAN28 = 'kayali-vanilla-28', HAC = 'nishane-hacivat', LAY = 'parfums-de-marly-layton', DEL = 'parfums-de-marly-delina', KAL = 'arabian-oud-kalemat', KHAM = 'lattafa-khamrah', ACQUA = 'giorgio-armani-acqua-di-gio', PHILO = 'diptyque-philosykos', TERRE = 'hermes-terre-d-hermes', NIL = 'hermes-un-jardin-sur-le-nil', SALT = 'jo-malone-london-wood-sage-sea-salt', GRAND = MFK + 'grand-soir', SATIN = MFK + 'oud-satin-mood', AGOLD = 'al-haramain-amber-oud-gold-edition', HAWAS = 'rasasi-hawas-for-him', NAX = 'xerjoff-naxos', YARA = 'lattafa-yara', SAUV = 'dior-sauvage', MIEL = 'yves-saint-laurent-libre', SON = 'diptyque-do-son', ROSES = 'jo-malone-london-red-roses', BR = MFK + 'baccarat-rouge-', LOVE = 'demo-satin-love', STEM = 'demo-cherry-stem';
-// perfumes somebody in the demo added themselves
-const ADDED = [{ id: LOVE, name: 'Satin Love', house: 'Tahari', family: 'ros' }, { id: STEM, name: 'Cherry Stem', house: 'Phlur', family: 'fru' }];
+const MFK = 'maison-francis-kurkdjian-', LO = 'lattafa-oud-for-glory-bade-e-al-oud', FIRE = 'maison-margiela-replica-by-the-fireplace', JAZZ = 'maison-margiela-replica-jazz-club', CLUB = 'armaf-club-de-nuit-intense-man', ANGEL = 'kilian-angels-share', VAN28 = 'kayali-vanilla-28', HAC = 'nishane-hacivat', LAY = 'parfums-de-marly-layton', DEL = 'parfums-de-marly-delina', KAL = 'arabian-oud-kalemat', KHAM = 'lattafa-khamrah', ACQUA = 'giorgio-armani-acqua-di-gio', PHILO = 'diptyque-philosykos', TERRE = 'hermes-terre-d-hermes', NIL = 'hermes-un-jardin-sur-le-nil', SALT = 'jo-malone-london-wood-sage-sea-salt', GRAND = MFK + 'grand-soir', SATIN = MFK + 'oud-satin-mood', AGOLD = 'al-haramain-amber-oud-gold-edition', HAWAS = 'rasasi-hawas-for-him', NAX = 'xerjoff-naxos', YARA = 'lattafa-yara', SAUV = 'dior-sauvage', MIEL = 'yves-saint-laurent-libre', SON = 'diptyque-do-son', ROSES = 'jo-malone-london-red-roses', BR = MFK + 'baccarat-rouge-', LOVE = 'tahari-satin-love', STEM = 'phlur-cherry-stem';
 // a big collection, picked from the catalogue by kind of smell
 const shelfful = (first, kinds, n) => [...new Set([...first, ...F.filter(f => kinds.includes(f.g)).map(f => f.id), ...F.map(f => f.id)])].slice(0, n);
 
@@ -174,7 +172,7 @@ const AGAIN = { lina: [[1, 2], [4, 2], [6, 0], [7, 2], [9, 4], [10, 2], [13, 6],
 const FOLLOWS = { lina: ['sama', 'maya', 'aisha'], sama: ['lina', 'khalid', 'noor'], demo: ['noor', 'khalid', 'elif'], noor: ['demo', 'aisha', 'khalid', 'sama'], khalid: ['demo', 'noor', 'omar', 'sama'], maya: ['aisha', 'sofia', 'lina'], omar: ['khalid', 'daniel', 'demo'], elif: ['demo', 'yuki', 'james'], james: ['elif', 'demo'], layla: ['sofia', 'noor'], yuki: ['elif'], sofia: ['layla', 'maya'], daniel: ['omar'], aisha: ['noor', 'maya', 'lina'] };
 
 function build() {
-  const s = { logs: [], reviews: [], shelf: [], follows: [], likes: [], comments: [], lists: [], frags: [...ADDED], guesses: [], city: 'Doha', hidden: [], handle: 'demo', bio: ABOUT.demo[0], top: ABOUT.demo[1], n: 1000 };
+  const s = { logs: [], reviews: [], shelf: [], follows: [], likes: [], comments: [], lists: [], frags: [], guesses: [], city: 'Doha', hidden: [], handle: 'demo', bio: ABOUT.demo[0], top: ABOUT.demo[1], n: 1000 };
   POSTS.forEach(([h, d, frag, frag2, rating, occasion, compliments, note, pic], i) => {
     const id = 'demo-log-' + i; s.logs.push({ id, code: 'demo' + i, user_id: uid(h), day: day(d), frag, frag2, rating, compliments, occasion, note, visibility: 'all', created_at: ago(d, pic ? (h === 'lina' ? .3 : .6) : 1 + i % 5).toISOString(), ...(pic && { photo: PIC(pic), thumb: PIC(pic + '-s') }) });
     const r = seed(id); NAMES.forEach(p => { if (p !== h && r() < .45) s.likes.push([uid(p), 'l:' + id]) });
@@ -187,7 +185,9 @@ function build() {
   return s;
 }
 let S = null; if (inDemo) { try { S = JSON.parse(store.getItem(KEY)) } catch { } if (!S || !S.logs) S = build() }
-const save = v => { try { store.setItem(KEY, JSON.stringify(S)) } catch { } return { data: v } };
+// the same people as examples in the real app: built fresh each visit, never stored
+export const startExamples = () => { S = build(); S.handle = 'adam'; return NAMES.map(n => handle(uid(n))) };
+const save = v => { if (inDemo) try { store.setItem(KEY, JSON.stringify(S)) } catch { } return { data: v } };
 const ME = uid('demo'), ok = v => Promise.resolve(v), now = () => new Date().toISOString(), id = () => 'demo-' + (++S.n);
 const handle = u => u === ME ? S.handle : who(u), face = u => u === ME ? S.avatar || null : FACE[who(u)] || null, named = x => ({ ...x, profiles: { handle: handle(x.user_id), avatar: face(x.user_id) } });
 const dataUrl = b => new Promise(done => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(b) }); // demo photos never leave the tab
@@ -233,4 +233,4 @@ export const demoDb = {
   guessStats(i) { const g = S.guesses.filter(x => x[0] === i), n = 4 + Math.floor(seed(i)() * 9), r = Math.floor(n * .6); return ok({ n: n + g.length, right: r + g.filter(x => x[1]).length }) },
 };
 // a typo in the sample data should be loud while developing
-if (import.meta.env.DEV) [...LISTS.flatMap(l => l[5].map(x => x[0])), ...POSTS.flatMap(p => [p[2], p[3]]), ...REVIEWS.map(r => r[1]), ...NAMES.flatMap(n => ABOUT[n][1]), ...NAMES.flatMap(n => [...PEOPLE[n][1], ...PEOPLE[n][2]])].forEach(f => { if (f && !fr(f) && !ADDED.some(a => a.id === f)) console.error('demo: no perfume', f, F.length) });
+if (import.meta.env.DEV) [...LISTS.flatMap(l => l[5].map(x => x[0])), ...POSTS.flatMap(p => [p[2], p[3]]), ...REVIEWS.map(r => r[1]), ...NAMES.flatMap(n => ABOUT[n][1]), ...NAMES.flatMap(n => [...PEOPLE[n][1], ...PEOPLE[n][2]])].forEach(f => { if (f && !fr(f)) console.error('demo: no perfume', f, F.length) });

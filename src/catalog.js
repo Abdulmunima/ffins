@@ -154,6 +154,10 @@ spice|Spicebomb Extreme|spi|Tobacco tob,Vanilla van,Cinnamon spi,Black pepper sp
 #Initio
 |Oud for Greatness|oud|Saffron saf,Nutmeg spi,Lavender flo,Oud oud
 |Side Effect|booz|Rum booz,Cinnamon spi,Tobacco tob,Vanilla van
+#Tahari
+|Satin Love|ros|
+#Phlur
+|Cherry Stem|fru|
 #Diptyque
 |Philosykos|grn|Fig leaf grn,Fig fru,Coconut van,Cedar dry
 |Do Son|wfl|Orange blossom wfl,Tuberose wfl,Iris flo,Musk msk

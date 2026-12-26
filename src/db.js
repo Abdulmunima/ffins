@@ -137,6 +137,8 @@ export const db = {
   async settle(x, act) { const a = x.about || {}, paths = (x.item[0] === 'u' ? [a.avatar, a.cover] : [a.photo]).filter(Boolean), r = await w(sb.rpc('settle_report', { what: x.item, act })); if (!r.error && act !== 'keep') await Promise.all(paths.map(p => drop('photos', p))); return r; },
   claim: (house, note) => w(sb.from('interest').insert({ kind: 'claim', target: house, note, user_id: db.uid })),
 
+  countPeople: async () => { const r = await sb.from('profiles').select('id', { count: 'exact', head: true }); return r.error ? null : r.count; },
+
   // public reads
   userFrags: () => rd(sb.from('fragrances').select('*').order('created_at').limit(1000)),
   stats: () => rd(sb.from('frag_stats').select('*').limit(1000)),

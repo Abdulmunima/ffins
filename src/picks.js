@@ -16,6 +16,7 @@ function vectors() {
     const v = new Map(), add = (k, x) => v.set(k, (v.get(k) || 0) + x);
     for (const [n, g] of f.no) { add('n:' + key(n), Math.log(1 + N / SEEN.get(key(n))) / 2); add('g:' + g, .6) }
     if (!f.user || f.known) add('g:' + f.g, 1.2);
+    if (!f.no.length) add('?' + f.id, 2.4);   // we don't know its notes, so be less sure about it
     const len = Math.hypot(...v.values()) || 1; for (const [k, x] of v) v.set(k, x / len); VEC.set(f.id, v);
   }
 }
