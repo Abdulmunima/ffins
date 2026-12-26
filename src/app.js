@@ -1,8 +1,11 @@
-import { db } from './db.js';
+import { db as liveDb } from './db.js';
+import { demoDb, inDemo, leaveDemo } from './demo.js';
 import { G, H, F, fr, addUserFrag, houseId } from './catalog.js';
 import { picksFor, loved, similar } from './picks.js';
 import { seed, pal, stars, FONTS, makeCard, clues } from './share.js';
 import './style.css';
+
+const db = inDemo ? demoDb : liveDb;   // /demo runs the same app on made-up people
 
 /* ---------- state ---------- */
 const app = document.getElementById('app');
@@ -236,7 +239,7 @@ const SHEETS = {
     ${needs ? '' : `<div class="prev ${fm}"><img id="shimg" alt="Your share picture"></div>`}${fm === 'photo' ? `<label class="pill full w gap"><span>${needs ? 'Choose a photo' : 'Choose another photo'}</span>${ic('plus')}<input type="file" accept="image/*" data-in="photo" class="vh"></label>` : ''}
     ${needs ? '' : `<div class="sbtns">${navigator.share ? `<button class="pill" data-act="native">${ic('share')} Share</button>` : ''}<button class="pill ${navigator.share ? 'w' : ''}" data-act="saveimg">Save picture</button>${pub ? '<button class="pill w" data-act="copyshare">Copy link</button>' : ''}</div>`}<button class="pill full w gap" data-act="close"><span>${tmp.fresh ? 'Not now' : 'Done'}</span></button>` },
 };
-const shareLink = l => location.origin + (tmp.fmt === 'guess' ? '/g/' : '/p/') + l.code;
+const shareLink = l => location.origin + (tmp.fmt === 'guess' ? '/g/' : '/p/') + l.code + (inDemo ? '?demo' : '');
 async function paint() { const el = app.querySelector('#shimg'); if (!el) return; const l = ME.logs.find(x => x.id === tmp.id), key = tmp.fmt; if (tmp.img && tmp.img.key === key) { el.src = tmp.img.src; return } await FONTS; const e2 = app.querySelector('#shimg'); if (!e2 || tmp.fmt !== key || sheet !== 'share') return; const src = makeCard(key, { r: +l.rating, t: l.note }, fr(l.frag), l.frag2 && fr(l.frag2), { handle: ME.profile.handle, date: fmt(l.day), link: (l.visibility === 'all' ? shareLink(l) : location.origin).replace(/^https?:\/\//, ''), photo: tmp.photo }); tmp.img = { key, src }; e2.src = src }
 const blobOf = async () => (await fetch(app.querySelector('#shimg').src)).blob();
 
@@ -257,7 +260,8 @@ function draw(top) {
   if (!full) { const tb = (v, l, i) => `<a ${link(v)} ${V_ === v ? 'aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a>`;
     h += `<nav aria-label="Main"><span class="wm navwm">ffins</span>${tb('home', 'Home', 'home')}${tb('search', 'Search', 'search')}<button class="plus" data-act="log">${ic('plus', 2.2)}<span>Add</span></button>${signedIn() ? tb('you', 'You', 'user') : tb('login', 'Log in', 'user')}</nav>` }
   if (sheet) h += `<div class="shade" data-act="shade"><div class="sheet${sheet !== lastSheet ? ' anim' : ''}" role="dialog" aria-modal="true" aria-label="${sheet}"><div class="sh-top"><button class="ib" data-act="close" aria-label="Close">${ic('x')}</button></div>${SHEETS[sheet]()}</div></div>`;
-  app.className = full ? 'v-full' : ''; app.innerHTML = h;
+  if (inDemo) h += `<div class="demobar"><span>Demo. The people and reviews are made up.</span><button data-act="leavedemo">Exit</button></div>`;
+  app.className = (full ? 'v-full' : '') + (inDemo ? ' indemo' : ''); app.innerHTML = h;
   const s2 = app.querySelector('.scr'); if (s2) s2.scrollTop = y; const s3 = app.querySelector('.sheet'); if (s3) s3.scrollTop = sy;
   if (!top) app.querySelectorAll('.rail').forEach((r, i) => { if (ry[i]) r.scrollLeft = ry[i] });
   if (fk && !top) { const el = app.querySelector(`[data-in="${fk}"]`); if (el && el.type !== 'date') { el.focus({ preventScroll: true }); try { el.setSelectionRange(pos, pos) } catch { } } }
@@ -300,6 +304,7 @@ async function reviewFrom(only) { // a public rating counts on the perfume's pag
   if (!r.error) { ME.reviews = [r.data, ...ME.reviews.filter(x => x.frag !== tmp.f)]; loadStats() } return r }
 async function toggle(arr, x, call, el) { const i = arr.indexOf(x), on = i < 0; on ? arr.push(x) : arr.splice(i, 1); draw(); const r = await call(on); if (r.error) { const j = arr.indexOf(x); on ? j >= 0 && arr.splice(j, 1) : arr.push(x); draw(); toast(r.error) } return !r.error && on }
 const ACT = {
+  leavedemo: () => leaveDemo(),
   back: () => back(), retry: async () => { if (db.uid && !ME) await loadMe(); asked = {}; for (const k in CACHE) if (CACHE[k] && CACHE[k].err) delete CACHE[k]; draw() },
   see: () => { form.see = !form.see; draw() }, close: () => { sheet = null; form = {}; draw() }, shade: (t, e) => { if (e.target === t) ACT.close() },
   feed: t => { ui.feed = t.dataset.id; ui.n = 20; draw() }, morefeed: () => { const old = CACHE['feed:' + ui.feed + ':' + ui.n]; ui.n += 20; CACHE['feed:' + ui.feed + ':' + ui.n] = old; draw() }, morelist: () => { ui.more += 40; draw() },
