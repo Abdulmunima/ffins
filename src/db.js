@@ -49,6 +49,8 @@ export const db = {
   wantedHandle: async () => { const { data } = await sb.auth.getUser(); return data.user && data.user.user_metadata && data.user.user_metadata.handle || ''; },
   deleteMe: () => w(sb.rpc('delete_my_account')),
   handleFree: async h => { const r = await w(sb.from('profiles').select('id').eq('handle', h).maybeSingle()); return r.error ? null : !r.data || r.data.id === db.uid; },
+  // private: only its owner can read it. An empty city removes the row.
+  saveCity: c => c ? w(sb.from('private_details').upsert({ user_id: db.uid, city: c, updated_at: new Date().toISOString() })) : w(sb.from('private_details').delete().eq('user_id', db.uid)),
   saveProfile: h => w(sb.from('profiles').upsert({ id: db.uid, handle: h })),
 
   // everything that belongs to the person signed in
@@ -60,10 +62,11 @@ export const db = {
       rd(sb.from('shelf').select('frag,kind').eq('user_id', u).order('created_at', { ascending: false })),
       rd(sb.from('follows').select('target').eq('user_id', u).eq('kind', 'user')),
       rd(sb.from('likes').select('item').eq('user_id', u)),
+      rd(sb.from('private_details').select('city').eq('user_id', u)),
     ]);
     if (all.includes(null)) return null;
-    const [p, logs, reviews, shelf, follows, likes] = all;
-    return { profile: p[0] || null, logs, reviews, shelf, follows: follows.map(x => x.target), likes: likes.map(x => x.item) };
+    const [p, logs, reviews, shelf, follows, likes, priv] = all;
+    return { profile: p[0] || null, city: priv[0] && priv[0].city || '', logs, reviews, shelf, follows: follows.map(x => x.target), likes: likes.map(x => x.item) };
   },
   setFollow: (id, on) => on ? w(sb.from('follows').upsert({ user_id: db.uid, kind: 'user', target: id })) : w(sb.from('follows').delete().match({ user_id: db.uid, kind: 'user', target: id })),
   setShelf: (frag, kind, on) => on ? w(sb.from('shelf').upsert({ user_id: db.uid, frag, kind }, { ignoreDuplicates: true })) : w(sb.from('shelf').delete().match({ user_id: db.uid, frag, kind })),
