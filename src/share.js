@@ -1,19 +1,21 @@
 // Share cards: real images drawn on a canvas, so they work in any app.
 import { G, H } from './catalog.js';
 export const seed = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 2147483647; return () => (h = h * 16807 % 2147483647) / 2147483647 };
-export const pal = f => [G[f.g][0], ...f.no.map(n => G[n[1]][0]), G[f.g][1], ...f.no.map(n => G[n[1]][1])];
 export const stars = n => '★'.repeat(Math.floor(n)) + (n % 1 ? '½' : '');
 export const FONTS = (async () => { try { await Promise.all(["700 80px 'Inter Tight'", "600 80px 'Inter Tight'", "500 40px 'Inter Tight'", "400 60px Newsreader"].map(x => document.fonts.load(x))) } catch (e) {} })();
 const UI = "'Inter Tight',sans-serif";
-function grain(ctx){const n=document.createElement('canvas');n.width=n.height=160;const x=n.getContext('2d'),im=x.createImageData(160,160),r=seed('grain');for(let i=0;i<im.data.length;i+=4){const v=r()*255;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=20}x.putImageData(im,0,0);return ctx.createPattern(n,'repeat')}
-function shade(ctx,W,H_,a,b){const s=ctx.createLinearGradient(0,0,0,H_);s.addColorStop(0,`rgba(20,10,14,${a})`);s.addColorStop(.3,'rgba(20,10,14,0)');s.addColorStop(.5,'rgba(20,10,14,0)');s.addColorStop(1,`rgba(20,10,14,${b})`);ctx.fillStyle=s;ctx.fillRect(0,0,W,H_)}
-function paintAura(ctx,f,W,H_,k){const r=seed(f.id+k);ctx.fillStyle=G[f.g][1];ctx.fillRect(0,0,W,H_);
- pal(f).slice(0,5).forEach(c=>{const x=(.08+r()*.84)*W,y=(.08+r()*.84)*H_,rad=(.45+r()*.35)*Math.max(W,H_)*.8;const g=ctx.createRadialGradient(x,y,0,x,y,rad);g.addColorStop(0,c);g.addColorStop(1,c+'00');ctx.fillStyle=g;ctx.fillRect(0,0,W,H_)});
- ctx.fillStyle=grain(ctx);ctx.fillRect(0,0,W,H_);shade(ctx,W,H_,.35,.62)}
 function T(ctx,s,x,y,font,col='#fff',al='left',ls='0px'){ctx.font=font;ctx.fillStyle=col;ctx.textAlign=al;if('letterSpacing' in ctx)ctx.letterSpacing=ls;ctx.fillText(s,x,y);if('letterSpacing' in ctx)ctx.letterSpacing='0px'}
 function wrap(ctx,s,font,max,ls){ctx.font=font;if('letterSpacing' in ctx)ctx.letterSpacing=ls||'0px';const out=[];let l='';for(const x of s.split(/\s+/)){const t=l?l+' '+x:x;if(ctx.measureText(t).width>max&&l){out.push(l);l=x}else l=t}if(l)out.push(l);if('letterSpacing' in ctx)ctx.letterSpacing='0px';return out}
-function pillT(ctx,s,x,y,bg,col){ctx.font=`500 44px ${UI}`;const w=ctx.measureText(s).width+68;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(x,y,w,92,46);ctx.fill();T(ctx,s,x+34,y+61,ctx.font,col)}
-function orb(ctx,f,cx,cy,R){const n=document.createElement('canvas');n.width=n.height=R*2;const x=n.getContext('2d');paintAura(x,f,R*2,R*2,'o');x.globalCompositeOperation='destination-in';const g=x.createRadialGradient(R,R,0,R,R,R);g.addColorStop(0,'#000');g.addColorStop(.62,'#000');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,R*2,R*2);ctx.drawImage(n,cx-R,cy-R)}
+const fit=(ctx,s,font,max)=>{ctx.font=font;if(ctx.measureText(s).width<=max)return s;while(ctx.measureText(s+'…').width>max&&s.length>1)s=s.slice(0,-1).trimEnd();return s+'…'}
+const clip=(ctx,ls,n,font,max)=>ls.length<=n?ls:[...ls.slice(0,n-1),fit(ctx,ls[n-1]+' '+ls.slice(n).join(' '),font,max)];
+const page=(W,Y,bg)=>{const c=document.createElement('canvas');c.width=W;c.height=Y;const x=c.getContext('2d');if(bg){x.fillStyle=bg;x.fillRect(0,0,W,Y)}return [c,x]};
+const box=(x,X,Y,w,h,r,col)=>{x.fillStyle=col;x.beginPath();x.roundRect(X,Y,w,h,r);x.fill()};
+/* one rounded tile: someone's own photo, the bottle, or the perfume's name on its colour. it: {n, img, bg, fg, photo} */
+function tile(x,it,X,Y,w,h,t,fs,r=26){x.save();x.beginPath();x.roundRect(X,Y,w,h,r);x.clip();x.fillStyle=it.img?t.tile:it.bg;x.fillRect(X,Y,w,h);const put=(im,k)=>x.drawImage(im,X+(w-im.width*k)/2,Y+(h-im.height*k)/2,im.width*k,im.height*k);
+ if(it.photo)put(it.photo,Math.max(w/it.photo.width,h/it.photo.height));
+ else if(it.img){x.globalCompositeOperation='multiply';put(it.img,Math.min(w/it.img.width,h/it.img.height))}
+ else{const f=`400 ${fs}px Newsreader`,ws=wrap(x,it.n,f,w-fs*.8).slice(0,4);ws.forEach((s,j)=>T(x,s,X+w/2,Y+h/2+fs*.35+(j-(ws.length-1)/2)*fs*1.1,f,it.fg,'center'))}
+ x.restore()}
 export const clues = f => [G[f.g][2], ...(f.no.length > 1 ? [f.no[1][0]] : []), H[f.h].city ? 'from ' + H[f.h].city : ''].filter(Boolean);
 /* a list as a picture. t: its owner's colours. items: {n, img, bg, fg} */
 export function listCard(tall,l,items,t,o){
@@ -24,35 +26,37 @@ export function listCard(tall,l,items,t,o){
  ls.forEach((s,i)=>{while(x.font=font,x.measureText(s).width>W-M*2+20&&s.length>2)s=s.slice(0,-2)+'…';T(x,s,M,y+i*lh,font,t.ink,'left',small?'-3px':'-5px')});y+=(ls.length-1)*lh+66;
  T(x,`${o.total} ${o.total===1?'perfume':'perfumes'}`,M,y,`500 36px ${UI}`,t.acc);y+=46;
  const show=items.slice(0,tall?9:6),n=show.length,cols=n===1?1:n===2||n===4?2:3,rows=Math.ceil(n/cols),g=20,w=(W-M*2-g*(cols-1))/cols,nm=58,room=(foot-60-y-g*(rows-1))/rows-nm,h=Math.min(w*1.3,room);
- show.forEach((it,i)=>{const cx=M+(i%cols)*(w+g),cy=y+Math.floor(i/cols)*(h+nm+g);x.save();x.beginPath();x.roundRect(cx,cy,w,h,26);x.clip();x.fillStyle=it.img?t.tile:it.bg;x.fillRect(cx,cy,w,h);
-  if(it.img){x.globalCompositeOperation='multiply';const k=Math.min(w/it.img.width,h/it.img.height);x.drawImage(it.img,cx+(w-it.img.width*k)/2,cy+(h-it.img.height*k)/2,it.img.width*k,it.img.height*k)}
-  else{const fs=cols===1?90:cols===2?56:44,ff=`400 ${fs}px Newsreader`,ws=wrap(x,it.n,ff,w-40).slice(0,4);ws.forEach((s,j)=>T(x,s,cx+w/2,cy+h/2+fs*.35+(j-(ws.length-1)/2)*fs*1.1,ff,it.fg,'center'))}
-  x.restore();let s=it.n;const nf=`600 30px ${UI}`;x.font=nf;while(x.measureText(s).width>w-4&&s.length>2)s=s.slice(0,-2).trimEnd()+'…';T(x,s,cx,cy+h+42,nf,t.ink)});
+ show.forEach((it,i)=>{const cx=M+(i%cols)*(w+g),cy=y+Math.floor(i/cols)*(h+nm+g);tile(x,it,cx,cy,w,h,t,cols===1?90:cols===2?56:44);
+  T(x,fit(x,it.n,`600 30px ${UI}`,w),cx,cy+h+42,`600 30px ${UI}`,t.ink)});
  T(x,o.link,M,foot,`500 34px ${UI}`,t.mute);if(o.total>n)T(x,`+ ${o.total-n} more`,W-M,foot,`600 34px ${UI}`,t.ink,'right');return c.toDataURL('image/jpeg',.92)}
-/* fmt: story, post, photo, sticker, guess. d: the log, f/b: its scents, o: {handle, date, link, photo} */
-export function makeCard(fmt,d,f,b,o){
- const h=H[f.h],W=fmt==='sticker'?900:1080,Y=fmt==='post'?1350:fmt==='sticker'?1000:1920,M=84;
- const c=document.createElement('canvas');c.width=W;c.height=Y;const x=c.getContext('2d');
- if(fmt==='sticker'){
-  orb(x,f,W/2,b?330:380,b?280:320);if(b)orb(x,b,W/2,690,110);
-  const font=`600 64px ${UI}`,lines=wrap(x,f.n+(b?' + '+b.n:''),font,W-180,'-2px'),py=b?780:740,ph=80+lines.length*66;
-  x.fillStyle='rgba(251,250,247,.96)';x.beginPath();x.roundRect(60,py,W-120,ph,44);x.fill();
-  lines.forEach((l,j)=>T(x,l,W/2,py+78+j*66,font,'#161113','center','-2px'));
-  T(x,`${h.n}${d.r?'  '+stars(d.r):''}  ·  ffins`,W/2,py+ph-26,`500 30px ${UI}`,'#77706B','center');
-  return c.toDataURL('image/png')}
- if(fmt==='photo'&&o.photo){const im=o.photo,s=Math.max(W/im.width,Y/im.height);x.drawImage(im,(W-im.width*s)/2,(Y-im.height*s)/2,im.width*s,im.height*s);shade(x,W,Y,.45,.78)}
- else paintAura(x,f,W,Y,fmt==='guess'?'g':'s');
- T(x,'ffins',M,M+70,`700 84px ${UI}`,'#fff','left','-5px');T(x,'@'+o.handle,W-M,M+56,`500 36px ${UI}`,'#fff','right');
- if(fmt==='guess'){
-  T(x,'Guess my',M,620,`600 150px ${UI}`,'#fff','left','-8px');T(x,'scent',M,760,`600 150px ${UI}`,'#fff','left','-8px');
-  T(x,'What I’m wearing today. Your clues:',M,880,'400 46px Newsreader');
-  let y=950;clues(f).forEach(s=>{pillT(x,s,M,y,'rgba(251,250,247,.95)','#161113');y+=116});pillT(x,'? ? ?',M,y,'rgba(22,17,19,.55)','#fff');
-  T(x,'Play at',M,Y-190,`500 36px ${UI}`);T(x,o.link,M,Y-130,`600 48px ${UI}`,'#fff','left','-1px');return c.toDataURL('image/jpeg',.9)}
- const big=fmt==='post'?124:150,bf=`600 ${big}px ${UI}`;let y=Y-M-(fmt==='post'?0:40);
- T(x,o.link,M,y,`500 34px ${UI}`,'rgba(255,255,255,.9)');y-=74;
- if(d.r){T(x,stars(d.r),M,y,`400 52px ${UI}`);y-=66}
- wrap(x,`by ${h.n}${b?'  ·  with '+b.n:''}`,`500 40px ${UI}`,W-M*2).reverse().forEach(l=>{T(x,l,M,y,`500 40px ${UI}`);y-=52});y-=24;
- wrap(x,f.n,bf,W-M*2,'-7px').reverse().forEach(l=>{T(x,l,M,y,bf,'#fff','left','-7px');y-=big*.92});
- T(x,'What I’m wearing  ·  '+o.date,M,y-6,`500 36px ${UI}`,'rgba(255,255,255,.92)');y-=70;
- if(d.t&&fmt!=='photo'){const fs=fmt==='post'?58:72,font=`400 ${fs}px Newsreader`,top=M+190,max=Math.max(1,Math.floor((y-top)/(fs*1.2)));let ls=wrap(x,'“'+d.t+'”',font,W-M*2);if(ls.length>max){ls=ls.slice(0,max);ls[max-1]=ls[max-1].replace(/.{2}$/,'')+'…”'}ls.forEach((l,j)=>T(x,l,M,top+fs+j*fs*1.2,font))}
- return c.toDataURL('image/jpeg',.9)}
+/* a post as a picture, in its owner's colours. fmt: story, post, photo, sticker, guess.
+   d: {r: stars, t: words}, a/b: the scents {n, house, img, bg, fg}, o: {handle, when, link, photo, clues} */
+export function makeCard(fmt,d,a,b,t,o){
+ const W=fmt==='sticker'?900:1080,Y=fmt==='post'?1350:fmt==='sticker'?1000:1920,M=72,tall=Y===1920,name=a.n+(b?' + '+b.n:''),house=b&&b.house!==a.house?a.house+', '+b.house:a.house,rate=d.r?`${String(+d.r)} ★`:'',plain=!b&&!a.img&&!a.photo;   // plain: the tile already says the name
+
+ const pair=(x,X,Y,w,h,fs,r)=>{if(!b||a.photo)return tile(x,a,X,Y,w,h,t,fs,r);const g=16,k=(w-g)/2;tile(x,a,X,Y,k,h,t,fs*.7,r);tile(x,b,X+k+g,Y,k,h,t,fs*.7,r)};
+ const width=(x,s,f)=>{if(!s)return 0;x.font=f;return x.measureText(s).width+24};
+ /* see-through round the edge, so it sits on any photo */
+ if(fmt==='sticker'){const [c,x]=page(W,Y),f=`600 58px ${UI}`,ls=plain?[]:clip(x,wrap(x,name,f,W-160,'-2px'),2,f,W-160),py=Y-40-(ls.length*62+76);
+  x.shadowColor='rgba(0,0,0,.18)';x.shadowBlur=30;box(x,40,40,W-80,Y-80,48,t.bg);x.shadowColor='transparent';pair(x,64,64,W-128,py-64-24,84,30);
+  ls.forEach((s,i)=>T(x,s,80,py+46+i*62,f,t.ink,'left','-2px'));const y=Y-76,rf=`600 34px ${UI}`,sf=`500 32px ${UI}`,right=(rate?rate+'  ':'')+'ffins';
+  T(x,right,W-80,y,rf,t.ink,'right');T(x,fit(x,house,sf,W-160-width(x,right,rf)),80,y,sf,t.mute);return c.toDataURL('image/png')}
+ /* the whole photo, with a small card of what it is */
+ if(fmt==='photo'&&o.photo){const [c,x]=page(W,Y),im=o.photo,s=Math.max(W/im.width,Y/im.height);x.drawImage(im,(W-im.width*s)/2,(Y-im.height*s)/2,im.width*s,im.height*s);
+  const g=x.createLinearGradient(0,0,0,420);g.addColorStop(0,'rgba(0,0,0,.42)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,W,420);T(x,'ffins',M,190,`700 68px ${UI}`,'#fff','left','-4px');T(x,'@'+o.handle,W-M,184,`500 34px ${UI}`,'#fff','right');
+  const th=b?300:a.img?190:0,tx=M+28+(th?th+32:16),mw=W-M-36-tx,f=`600 50px ${UI}`,ls=clip(x,wrap(x,name,f,mw,'-1px'),2,f,mw),h=246,y=Y-190-h;box(x,M,y,W-M*2,h,40,t.bg);if(th)pair(x,M+28,y+28,th,190,30,22);
+  const sf=`500 32px ${UI}`,top=y+(h-(ls.length*54+(rate?88:42)))/2+44;ls.forEach((s,i)=>T(x,s,tx,top+i*54,f,t.ink,'left','-1px'));const y2=top+ls.length*54-6;T(x,fit(x,house,sf,mw),tx,y2,sf,t.mute);if(rate)T(x,rate,tx,y2+46,`600 34px ${UI}`,t.acc);
+  return c.toDataURL('image/jpeg',.92)}
+ const [c,x]=page(W,Y,t.bg),top=tall?190:M+52,foot=Y-(tall?190:M),lf=`500 34px ${UI}`;
+ T(x,'ffins',M,top,`700 68px ${UI}`,t.ink,'left','-4px');T(x,'@'+o.handle,W-M,top-6,lf,t.mute,'right');
+ if(fmt==='guess'){const f=`600 128px ${UI}`;wrap(x,o.when?'What was I wearing?':'What am I wearing?',f,W-M*2,'-6px').forEach((s,i)=>T(x,s,M,top+200+i*126,f,t.ink,'left','-6px'));
+  const y=top+396,cf=`500 40px ${UI}`,n=o.clues.length,h=foot-150-y-n*96-70;box(x,M,y,W-M*2,h,26,t.panel);T(x,'?',W/2,y+h/2+130,'400 380px Newsreader',t.acc,'center');
+  T(x,'Clues',M,y+h+64,`600 40px ${UI}`,t.ink);o.clues.forEach((s,i)=>{const cy=y+h+100+i*96;x.font=cf;const w=x.measureText(s).width+64;box(x,M,cy,w,80,40,t.panel);T(x,s,M+32,cy+54,cf,t.ink)});
+  T(x,'Tap the link to guess',M,foot-48,`600 40px ${UI}`,t.ink);T(x,o.link,M,foot,lf,t.mute);return c.toDataURL('image/jpeg',.92)}
+ /* words first, from the bottom up; the bottle gets all the room that's left */
+ const long=wrap(x,name,`600 100px ${UI}`,W-M*2,'-5px').length>2,ns=long?72:100,nf=`600 ${ns}px ${UI}`,nl=plain?[]:clip(x,wrap(x,name,nf,W-M*2,long?'-3px':'-5px'),3,nf,W-M*2),qs=tall?56:48,qf=`400 ${qs}px Newsreader`,ql=d.t?clip(x,wrap(x,d.t,qf,W-M*2),tall?5:3,qf,W-M*2):[];
+ let y=foot;T(x,o.link,M,y,lf,t.mute);y-=34+(tall?54:40);
+ ql.slice().reverse().forEach(s=>{T(x,s,M,y,qf,t.ink);y-=qs*1.24});if(ql.length)y-=26;
+ const rf=`600 44px ${UI}`,hf=`500 38px ${UI}`;if(rate)T(x,rate,W-M,y,rf,t.ink,'right');T(x,fit(x,house,hf,W-M*2-width(x,rate,rf)),M,y,hf,t.mute);y-=62;
+ nl.slice().reverse().forEach(s=>{T(x,s,M,y,nf,t.ink,'left',long?'-3px':'-5px');y-=ns});T(x,o.when?'What I wore · '+o.when:'What I’m wearing',M,y,`500 36px ${UI}`,t.acc);y-=36+(tall?40:30);
+ const ty=top+(tall?64:44);pair(x,M,ty,W-M*2,y-ty,120,32);return c.toDataURL('image/jpeg',.92)}
