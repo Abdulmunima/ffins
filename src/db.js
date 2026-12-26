@@ -49,8 +49,9 @@ export const db = {
   wantedHandle: async () => { const { data } = await sb.auth.getUser(); return data.user && data.user.user_metadata && data.user.user_metadata.handle || ''; },
   deleteMe: () => w(sb.rpc('delete_my_account')),
   handleFree: async h => { const r = await w(sb.from('profiles').select('id').eq('handle', h).maybeSingle()); return r.error ? null : !r.data || r.data.id === db.uid; },
-  // private: only its owner can read it. An empty city removes the row.
-  saveCity: c => c ? w(sb.from('private_details').upsert({ user_id: db.uid, city: c, updated_at: new Date().toISOString() })) : w(sb.from('private_details').delete().eq('user_id', db.uid)),
+  // private: only its owner can read these
+  saveCity: c => w(sb.from('private_details').upsert({ user_id: db.uid, city: c || null, updated_at: new Date().toISOString() })),
+  saveHidden: ids => w(sb.from('private_details').upsert({ user_id: db.uid, hidden: ids.slice(-500), updated_at: new Date().toISOString() })),
   saveProfile: h => w(sb.from('profiles').upsert({ id: db.uid, handle: h })),
 
   // everything that belongs to the person signed in
@@ -62,11 +63,11 @@ export const db = {
       rd(sb.from('shelf').select('frag,kind').eq('user_id', u).order('created_at', { ascending: false })),
       rd(sb.from('follows').select('target').eq('user_id', u).eq('kind', 'user')),
       rd(sb.from('likes').select('item').eq('user_id', u)),
-      rd(sb.from('private_details').select('city').eq('user_id', u)),
+      rd(sb.from('private_details').select('city,hidden').eq('user_id', u)),
     ]);
     if (all.includes(null)) return null;
     const [p, logs, reviews, shelf, follows, likes, priv] = all;
-    return { profile: p[0] || null, city: priv[0] && priv[0].city || '', logs, reviews, shelf, follows: follows.map(x => x.target), likes: likes.map(x => x.item) };
+    return { profile: p[0] || null, city: priv[0] && priv[0].city || '', hidden: priv[0] && priv[0].hidden || [], logs, reviews, shelf, follows: follows.map(x => x.target), likes: likes.map(x => x.item) };
   },
   setFollow: (id, on) => on ? w(sb.from('follows').upsert({ user_id: db.uid, kind: 'user', target: id })) : w(sb.from('follows').delete().match({ user_id: db.uid, kind: 'user', target: id })),
   setShelf: (frag, kind, on) => on ? w(sb.from('shelf').upsert({ user_id: db.uid, frag, kind }, { ignoreDuplicates: true })) : w(sb.from('shelf').delete().match({ user_id: db.uid, frag, kind })),
@@ -89,6 +90,7 @@ export const db = {
   stats: () => rd(sb.from('frag_stats').select('*').limit(1000)),
   likeCounts: async items => { if (!items.length) return {}; const r = await rd(sb.from('like_counts').select('*').in('item', items)); return Object.fromEntries((r || []).map(x => [x.item, x.n])); },
   feed: (ids, n) => { if (ids && !ids.length) return Promise.resolve([]); let q = sb.from('logs').select(POST).eq('visibility', 'all'); if (ids) q = q.in('user_id', ids); return rd(q.order('created_at', { ascending: false }).limit(n)); },
+  alsoLove: ids => rd(sb.rpc('also_love', { mine: ids })),
   fragReviews: frag => rd(sb.from('reviews').select('*,profiles(handle)').eq('frag', frag).order('updated_at', { ascending: false }).limit(50)),
   async post(code) { const r = await rd(sb.from('logs').select(POST).eq('code', code)); return r && (r[0] || { missing: 1 }); },
   comments: id => rd(sb.from('comments').select('*,profiles(handle)').eq('log_id', id).order('created_at').limit(200)),

@@ -1,5 +1,6 @@
 import { db } from './db.js';
 import { G, H, F, fr, addUserFrag, houseId } from './catalog.js';
+import { picksFor, loved, similar } from './picks.js';
 import { seed, pal, stars, FONTS, makeCard, clues } from './share.js';
 import './style.css';
 
@@ -41,7 +42,7 @@ const FAMS = Object.keys(G);
 const av = (h, lg) => { const g = G[FAMS[Math.floor(seed(h)() * FAMS.length)]]; return `<span class="av${lg ? ' lg' : ''}" style="background:linear-gradient(rgba(20,10,14,.25),rgba(20,10,14,.25)),radial-gradient(circle at 30% 30%,${g[0]},${g[1]})">${esc(h[0].toUpperCase())}</span>` };
 
 /* ---------- addresses ---------- */
-const PATHS = { home: '/', search: '/search', you: '/you', login: '/login', signup: '/signup', forgot: '/forgot', reset: '/reset', settings: '/settings', privacy: '/privacy', welcome: '/welcome' };
+const PATHS = { home: '/', search: '/search', you: '/you', login: '/login', signup: '/signup', forgot: '/forgot', reset: '/reset', settings: '/settings', privacy: '/privacy', welcome: '/welcome', picks: '/picks' };
 const PRE = { frag: 'f', house: 'h', user: 'u', post: 'p', guess: 'g' };
 const pathOf = (v, a) => PATHS[v] || '/' + PRE[v] + '/' + encodeURIComponent(a);
 function route(p) {
@@ -108,6 +109,11 @@ V.forgot = () => form.sent ? authPage('Check your email', `If <b>${esc(form.emai
   : authPage('Reset your password', 'Tell us your email and we’ll send you a link.', `<form data-form="forgot" novalidate>${inp('email', 'Email', { type: 'email', ac: 'email' })}${submit('Send the link')}</form>`);
 V.reset = () => db.uid ? authPage('Choose a new password', '', `<form data-form="reset" novalidate>${inp('password', 'New password', { type: 'password', ac: 'new-password', hint: '8 characters or more.' })}${submit('Save password')}</form>`)
   : authPage('This link has expired', 'Ask for a new one and use it within the hour.', '<button class="pill full" data-go="forgot"><span>Send a new link</span></button>');
+/* recommendations */
+const myPicks = n => { const ids = loved(ME).slice(0, 60), also = ids.length ? use('also:' + ids.slice().sort().join(), () => db.alsoLove(ids)) : []; return picksFor(ME, Array.isArray(also) ? also : [], STATS, n) };
+const pickRow = (p, x) => `<div class="row why"><a ${link('frag', p.f.id)} tabindex="-1" aria-hidden="true">${mark(p.f)}</a><a ${link('frag', p.f.id)}>${fname(p.f)}<br><span class="sm">${esc(p.why)}</span></a>${x ? `<button class="ib sm2" data-act="notforme" data-id="${p.f.id}" aria-label="Not for me: ${esc(p.f.n)}">${ic('x')}</button>` : ''}</div>`;
+V.picks = () => { const ps = myPicks(18); return `<div class="scr">${hd(backB)}<h1 class="h1">Picked for you</h1><p class="lede">From what you wear, own and rate. The more you add, the better these get.</p>${ps.length ? `<div class="card list">${ps.map(p => pickRow(p, 1)).join('')}</div>` : empty('Rate or add a few perfumes you love and we’ll suggest others.', '<button class="pill s mt" data-go="search">Find perfumes</button>')}</div>` };
+const homePicks = () => { const ps = myPicks(18); return ps.length ? `<div class="card list pks"><div class="ph"><b>Picked for you</b><a class="lk" ${link('picks')}>See all</a></div>${ps.slice(0, 3).map(p => pickRow(p, 1)).join('')}</div>` : '' };
 const username = () => `<div class="scr full narrow">${hd('<span class="wm">ffins</span>', '<button class="pill s w" data-act="signout">Log out</button>')}<h1 class="h1">Pick a username</h1><form data-form="username" novalidate>${inp('handle', 'Username', USERH)}${submit('Continue')}</form></div>`;
 
 V.welcome = () => { const n = own('have').length; return `<div class="scr full">${hd('<span class="wm">ffins</span>')}<h1 class="h1">Do you own any of these?</h1><p class="lede">Tap the ones you have. You can search for the rest later.</p>
@@ -126,7 +132,7 @@ V.home = () => {
   const key = 'feed:' + ui.feed + ':' + ui.n, feed = use(key, () => withLikes(db.feed(ui.feed === 'all' ? null : ME.follows, ui.n)));
   return `<div class="scr">${hd('<span class="wm">ffins</span>')}${upgradeCard()}
   <div class="card today"><h1 class="h1">What are you wearing today?</h1>${t.map(l => `<div class="row">${mark(fr(l.frag))}<span>${fname(fr(l.frag))}</span><button class="pill s w soft" data-act="sharemine" data-id="${l.id}">Share</button></div>`).join('')}<button class="pill full" data-act="log"><span>${t.length ? 'Add another' : 'Add today’s scent'}</span>${ic('plus')}</button></div>
-  ${left ? `<div class="card"><b>Get started</b>${steps.map(([n, ok, a]) => `<button class="step" ${a} ${ok ? 'disabled' : ''}><i class="${ok ? 'ok' : ''}">${ok ? ic('check', 2.6) : ''}</i><span>${n}</span>${ok ? '' : ic('arrow')}</button>`).join('')}</div>` : ''}
+  ${left ? `<div class="card"><b>Get started</b>${steps.map(([n, ok, a]) => `<button class="step" ${a} ${ok ? 'disabled' : ''}><i class="${ok ? 'ok' : ''}">${ok ? ic('check', 2.6) : ''}</i><span>${n}</span>${ok ? '' : ic('arrow')}</button>`).join('')}</div>` : ''}${homePicks()}
   <div class="seg two" role="group" aria-label="Which posts to show">${[['all', 'Everyone'], ['mine', 'People I follow']].map(([k, l]) => `<button data-act="feed" data-id="${k}" aria-pressed="${ui.feed === k}">${l}</button>`).join('')}</div>
   ${wait(feed) || feed.map(l => postCard(l)).join('') || (ui.feed === 'all' ? empty('No posts yet. Yours can be the first.') : empty(ME.follows.length ? 'The people you follow haven’t posted yet.' : 'You don’t follow anyone yet.', '<button class="pill s mt" data-act="findpeople">Find people</button>'))}
   ${Array.isArray(feed) && feed.length >= ui.n ? '<button class="pill full w" data-act="morefeed"><span>Show more</span></button>' : ''}</div>` };
@@ -147,7 +153,7 @@ V.search = () => {
 V.frag = () => {
   const f = fr(A_); if (!f) return `<div class="scr">${hd(backB)}${listed ? empty('We don’t have that perfume yet.', '<button class="pill s mt" data-act="addfrag">Add it</button>') : wait()}</div>`;
   const h = H[f.h], s = STATS[f.id], revs = use('frag:' + f.id, () => db.fragReviews(f.id)), my = ME && ME.reviews.find(r => r.frag === f.id), have = own('have').includes(f.id), want = own('want').includes(f.id);
-  const more = F.filter(x => x.h === f.h && x.id !== f.id).slice(0, 12);
+  const more = F.filter(x => x.h === f.h && x.id !== f.id).slice(0, 12), sim = similar(f, STATS, 4);
   return `<div class="scr">${hd(backB, shareB)}${pic(f, 'fx', `<span></span><div><h1 class="nm">${esc(f.n)}</h1><a class="by" ${link('house', f.h)}>by ${esc(h.n)}</a></div>`)}
   <div class="card score">${s ? `<b>${(+s.avg).toFixed(1)}</b><span><span class="st">${stars(Math.round(s.avg * 2) / 2)}</span><br><span class="mute sm">${plural(s.n, 'rating')} from people on ffins</span></span>` : '<span>No ratings yet. Be the first.</span>'}</div>
   <button class="pill full" data-act="log" data-id="${f.id}"><span>I’m wearing this</span>${ic('plus')}</button>
@@ -155,7 +161,7 @@ V.frag = () => {
   ${f.bl || f.no.length || f.known ? `<div class="card"><b>What it smells like</b>${f.bl ? `<p class="mt0">${esc(f.bl)}</p>` : ''}<div class="notes">${(f.no.length ? f.no : f.known ? [[G[f.g][2], f.g]] : []).map(n => `<span class="tag"><span class="dot" style="background:radial-gradient(circle,${G[n[1]][1]},${G[n[1]][0]})"></span>${esc(n[0])}</span>`).join('')}</div></div>` : ''}
   ${s && (s.longevity || s.projection || s.fbw_n) ? `<div class="card facts"><b>What people say</b>${s.longevity ? `<p><span>How long it lasts</span><b>${esc(s.longevity)}</b></p>` : ''}${s.projection ? `<p><span>How far you can smell it</span><b>${esc((PRJ.find(p => p[0] === s.projection) || [])[1] || '')}</b></p>` : ''}${s.fbw_n ? `<p><span>Would buy a full bottle</span><b>${s.fbw_yes} of ${s.fbw_n}</b></p>` : ''}</div>` : ''}
   <h2 class="h2">Reviews</h2>${wait(revs) || revs.filter(r => r.body || r.user_id === db.uid).map(r => reviewCard(r)).join('') || empty('No written reviews yet.', `<button class="pill s mt" data-act="rate" data-id="${f.id}">Write the first</button>`)}
-  ${more.length ? `<h2 class="h2">More from ${esc(h.n)}</h2><div class="rail">${more.map(tile).join('')}</div>` : ''}${f.user ? `<p class="alt sm mute">Added by the community. <button class="lk" data-act="report" data-id="f:${f.id}">Report a mistake</button></p>` : ''}</div>` };
+  ${sim.length ? `<h2 class="h2">Smells similar</h2><div class="card list">${sim.map(p => pickRow(p)).join('')}</div>` : ''}${more.length ? `<h2 class="h2">More from ${esc(h.n)}</h2><div class="rail">${more.map(tile).join('')}</div>` : ''}${f.user ? `<p class="alt sm mute">Added by the community. <button class="lk" data-act="report" data-id="f:${f.id}">Report a mistake</button></p>` : ''}</div>` };
 
 V.house = () => { const h = H[A_]; if (!h) return `<div class="scr">${hd(backB)}${listed ? empty('We don’t have that brand yet.') : wait()}</div>`; const fs = F.filter(f => f.h === h.id);
   return `<div class="scr">${hd(backB, shareB)}<h1 class="h1 big">${esc(h.n)}</h1><p class="lede">${h.city ? h.city + '. ' : ''}${esc(h.st)}</p><div class="card list">${fs.map(frow).join('')}</div>
@@ -197,7 +203,7 @@ V.settings = () => `<div class="scr">${hd(backB)}<h1 class="h1">Settings</h1>
   <div class="card"><form data-form="city" novalidate>${cityInp()}${form.on === 'city' ? `<p class="ferr" role="alert">${esc(form.err || '')}</p>` : ''}<button class="pill s" type="submit">Save city</button></form></div>
   ${db.anon ? '' : `<div class="card"><form data-form="newpass" novalidate>${inp('newpass', 'New password', { type: 'password', ac: 'new-password' })}${form.on === 'newpass' ? `<p class="ferr" role="alert">${esc(form.err || '')}</p>` : ''}<button class="pill s" type="submit">Save password</button></form></div>`}
   <div class="card list"><button class="step" data-go="privacy"><span>What we store</span>${ic('arrow')}</button><button class="step" data-act="signout"><span>Log out</span></button><button class="step red" data-act="ask" data-k="account"><span>Delete my account</span></button></div></div>`;
-V.privacy = () => `<div class="scr full narrow">${hd(backB)}<h1 class="h1">What we store</h1><div class="card prose"><p><b>Public.</b> Your username, posts, ratings, reviews, comments, likes, who you follow, and the perfumes you own or want. Anyone with the link can see these.</p><p><b>Only you.</b> Posts you set to “Only me”.</p><p><b>Never shown.</b> Your email, your password, and your city if you add one. We use your city to count what’s popular where. You can change or remove it in Settings. We use your email to log you in and to reset your password. Your password is stored scrambled, so we can’t read it.</p><p><b>Photos.</b> If you make a share card with your own photo, the photo stays on your device.</p><p><b>Totals.</b> We may share totals with perfume brands, like how many people wore oud in Doha this month. Totals are only about groups. We never share your name, your email or what you wear as a person.</p><p><b>Leaving.</b> You can delete your account in Settings. Everything you posted goes with it, right away.</p><p><b>Services.</b> Your data is kept by Supabase and the site is hosted by Vercel. We don’t sell your personal data.</p></div></div>`;
+V.privacy = () => `<div class="scr full narrow">${hd(backB)}<h1 class="h1">What we store</h1><div class="card prose"><p><b>Public.</b> Your username, posts, ratings, reviews, comments, likes, who you follow, and the perfumes you own or want. Anyone with the link can see these.</p><p><b>Only you.</b> Posts you set to “Only me”.</p><p><b>Never shown.</b> Your email, your password, the suggestions you turned down, and your city if you add one. We use your city to count what’s popular where. You can change or remove it in Settings. We use your email to log you in and to reset your password. Your password is stored scrambled, so we can’t read it.</p><p><b>Picks for you.</b> We suggest perfumes using what you wear, own and rate, and what other people love. We count public posts, ratings and perfumes people own, never “Only me” posts from anyone else.</p><p><b>Photos.</b> If you make a share card with your own photo, the photo stays on your device.</p><p><b>Totals.</b> We may share totals with perfume brands, like how many people wore oud in Doha this month. Totals are only about groups. We never share your name, your email or what you wear as a person.</p><p><b>Leaving.</b> You can delete your account in Settings. Everything you posted goes with it, right away.</p><p><b>Services.</b> Your data is kept by Supabase and the site is hosted by Vercel. We don’t sell your personal data.</p></div></div>`;
 
 /* ---------- sheets ---------- */
 const starBtns = r => `<div class="stars" role="group" aria-label="Rating">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-act="star" data-id="${i}" class="${r >= i ? 'f' : r >= i - .5 ? 'h' : ''}" aria-pressed="${r === i || r === i - .5}" aria-label="${i} star${i > 1 ? 's' : ''}">★</button>`).join('')}</div>${r ? `<p class="hint m0">${stars(r)}${r % 1 ? '' : ' · tap the same star again for half'}</p>` : ''}`;
@@ -235,8 +241,8 @@ async function paint() { const el = app.querySelector('#shimg'); if (!el) return
 const blobOf = async () => (await fetch(app.querySelector('#shimg').src)).blob();
 
 /* ---------- drawing ---------- */
-const TITLES = { home: 'ffins', search: 'Search', you: 'You', login: 'Log in', signup: 'Create account', settings: 'Settings', privacy: 'What we store' };
-const NEEDS = ['you', 'settings', 'welcome'];
+const TITLES = { home: 'ffins', search: 'Search', you: 'You', login: 'Log in', signup: 'Create account', settings: 'Settings', privacy: 'What we store', picks: 'Picked for you' };
+const NEEDS = ['picks', 'you', 'settings', 'welcome'];
 let lastSheet = null;
 function draw(top) {
   const a = document.activeElement, fk = a && a.dataset && a.dataset.in, pos = fk && a.type !== 'date' ? a.selectionStart : null;
@@ -299,6 +305,7 @@ const ACT = {
   feed: t => { ui.feed = t.dataset.id; ui.n = 20; draw() }, morefeed: () => { const old = CACHE['feed:' + ui.feed + ':' + ui.n]; ui.n += 20; CACHE['feed:' + ui.feed + ':' + ui.n] = old; draw() }, morelist: () => { ui.more += 40; draw() },
   stab: t => { ui.stab = t.dataset.id; draw() }, fam: t => { ui.fam = t.dataset.id; ui.more = 40; draw() }, ptab: t => { ui.tab = t.dataset.id; draw() }, findpeople: () => { ui.stab = 'p'; ui.q = ''; go('search') },
   copylink: () => copyText(location.origin + location.pathname, 'Link copied.'), copyme: () => copyText(location.origin + '/u/' + ME.profile.handle, 'Your profile link is copied.'), copypost: t => copyText(location.origin + '/p/' + t.dataset.id, 'Link copied.'),
+  async notforme(t) { const id = t.dataset.id, old = ME.hidden; ME.hidden = [...old, id]; draw(); toast('Got it. We won’t suggest that one.'); const r = await db.saveHidden(ME.hidden); if (r.error) { ME.hidden = old; draw(); toast(r.error) } },
   async signout() { await db.signOut(); ME = null; CACHE = {}; LIKES = {}; go('home', null, true); toast('You’re logged out.') },
   follow: t => { if (gate()) return; const id = t.dataset.id; toggle(ME.follows, id, on => db.setFollow(id, on)) },
   like: async t => { if (gate()) return; const k = t.dataset.id, d = ME.likes.includes(k) ? -1 : 1; LIKES[k] = Math.max(0, (LIKES[k] || 0) + d); const ok = await toggle(ME.likes, k, on => db.setLike(k, on)); if ((ok ? 1 : -1) !== d && ME.likes.includes(k) !== (d > 0)) { LIKES[k] -= d; draw() } },
