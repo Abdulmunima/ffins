@@ -22,7 +22,7 @@ const say = e => {
 };
 const w = async p => { try { const r = await p; if (r.error) { console.warn('ffins:', r.error.message); return { error: say(r.error) }; } return { data: r.data }; } catch (e) { return { error: say(e) }; } };
 const rd = async p => { const r = await w(p); return r.error ? null : r.data; };
-const POST = '*,profiles(handle,avatar),comments(count)';
+const POST = '*,profiles(handle,avatar),comments(count)', LIST = '*,profiles(handle,avatar,look)';
 
 // Photos: public posts and profile pictures sit in an open bucket; "Only me" posts in one only their owner can read.
 // Each post photo is saved twice, full size and small (the small one fills calendars and lists).
@@ -101,10 +101,11 @@ export const db = {
       rd(sb.from('likes').select('item').eq('user_id', u)),
       rd(sb.from('private_details').select('city,hidden').eq('user_id', u)),
       rd(sb.from('admins').select('user_id')),
+      rd(sb.from('lists').select(LIST).eq('user_id', u).order('updated_at', { ascending: false })),
     ]);
     if (all.includes(null)) return null;
-    const [p, logs, reviews, shelf, follows, likes, priv, adm] = all; await withSrc(logs);
-    return { profile: p[0] || null, admin: !!adm.length, city: priv[0] && priv[0].city || '', hidden: priv[0] && priv[0].hidden || [], logs, reviews, shelf, follows: follows.map(x => x.target), likes: likes.map(x => x.item) };
+    const [p, logs, reviews, shelf, follows, likes, priv, adm, lists] = all; await withSrc(logs);
+    return { profile: p[0] || null, admin: !!adm.length, city: priv[0] && priv[0].city || '', hidden: priv[0] && priv[0].hidden || [], logs, reviews, shelf, lists, follows: follows.map(x => x.target), likes: likes.map(x => x.item) };
   },
   setFollow: (id, on) => on ? w(sb.from('follows').upsert({ user_id: db.uid, kind: 'user', target: id })) : w(sb.from('follows').delete().match({ user_id: db.uid, kind: 'user', target: id })),
   setShelf: (frag, kind, on) => on ? w(sb.from('shelf').upsert({ user_id: db.uid, frag, kind }, { ignoreDuplicates: true })) : w(sb.from('shelf').delete().match({ user_id: db.uid, frag, kind })),
@@ -119,6 +120,12 @@ export const db = {
     await withSrc([r.data]); return r;
   },
   async deleteLog(l) { const r = await w(sb.from('logs').delete().eq('id', l.id)); if (!r.error && l.photo) await drop(bucket(l.visibility), l.photo); return r; },
+  // lists: an ordered set of perfumes, kept in one row
+  saveList: (row, id) => w((id ? sb.from('lists').update({ ...row, updated_at: new Date().toISOString() }).eq('id', id) : sb.from('lists').insert({ ...row, user_id: db.uid })).select(LIST).single()),
+  deleteList: id => w(sb.from('lists').delete().eq('id', id)),
+  lists: n => rd(sb.from('lists').select(LIST).eq('visibility', 'all').order('created_at', { ascending: false }).limit(n)),
+  async list(code) { const r = await rd(sb.from('lists').select(LIST).eq('code', code)); return r && (r[0] || { missing: 1 }); },
+  listsWith: frag => rd(sb.from('lists').select(LIST).eq('visibility', 'all').contains('items', JSON.stringify([{ f: frag }])).order('created_at', { ascending: false }).limit(10)),
   saveReview: row => w(sb.from('reviews').upsert({ ...row, user_id: db.uid, updated_at: new Date().toISOString() }).select().single()),
   deleteReview: frag => w(sb.from('reviews').delete().match({ user_id: db.uid, frag })),
   addFrag: (name, house, family) => w(sb.from('fragrances').insert({ name, house, family: family || null, created_by: db.uid }).select().single()),
@@ -146,8 +153,9 @@ export const db = {
       rd(sb.from('logs').select(POST).eq('user_id', id).eq('visibility', 'all').order('day', { ascending: false }).limit(60)),
       rd(sb.from('reviews').select('*').eq('user_id', id).order('updated_at', { ascending: false }).limit(60)),
       rd(sb.from('shelf').select('frag,kind').eq('user_id', id)), db.followers(id),
+      rd(sb.from('lists').select(LIST).eq('user_id', id).eq('visibility', 'all').order('updated_at', { ascending: false }).limit(60)),
     ]);
-    return all.includes(null) ? null : { ...p[0], logs: all[0], reviews: all[1], shelf: all[2], followers: all[3] };
+    return all.includes(null) ? null : { ...p[0], logs: all[0], reviews: all[1], shelf: all[2], followers: all[3], lists: all[4] };
   },
   async followers(id) { const r = await sb.from('follows').select('*', { count: 'exact', head: true }).eq('kind', 'user').eq('target', id); return r.error ? null : r.count || 0; },
   guess: (log_id, pick) => w(sb.from('guesses').insert({ log_id, pick, correct: false, user_id: db.uid })),

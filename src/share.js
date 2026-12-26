@@ -15,6 +15,20 @@ function wrap(ctx,s,font,max,ls){ctx.font=font;if('letterSpacing' in ctx)ctx.let
 function pillT(ctx,s,x,y,bg,col){ctx.font=`500 44px ${UI}`;const w=ctx.measureText(s).width+68;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(x,y,w,92,46);ctx.fill();T(ctx,s,x+34,y+61,ctx.font,col)}
 function orb(ctx,f,cx,cy,R){const n=document.createElement('canvas');n.width=n.height=R*2;const x=n.getContext('2d');paintAura(x,f,R*2,R*2,'o');x.globalCompositeOperation='destination-in';const g=x.createRadialGradient(R,R,0,R,R,R);g.addColorStop(0,'#000');g.addColorStop(.62,'#000');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,R*2,R*2);ctx.drawImage(n,cx-R,cy-R)}
 export const clues = f => [G[f.g][2], ...(f.no.length > 1 ? [f.no[1][0]] : []), H[f.h].city ? 'from ' + H[f.h].city : ''].filter(Boolean);
+/* a list as a picture. t: its owner's colours. items: {n, img, bg, fg} */
+export function listCard(tall,l,items,t,o){
+ const W=1080,Y=tall?1920:1350,M=72,c=document.createElement('canvas');c.width=W;c.height=Y;const x=c.getContext('2d');
+ x.fillStyle=t.bg;x.fillRect(0,0,W,Y);const top=tall?190:M+52,foot=Y-(tall?190:M);
+ T(x,'ffins',M,top,`700 68px ${UI}`,t.ink,'left','-4px');T(x,'@'+o.handle,W-M,top-6,`500 34px ${UI}`,t.mute,'right');
+ let y=top+(tall?170:130);const f=`600 104px ${UI}`;let ls=wrap(x,l.title,f,W-M*2,'-5px');const small=ls.length>2,font=small?`600 76px ${UI}`:f,lh=small?80:104;if(small)ls=wrap(x,l.title,font,W-M*2,'-3px').slice(0,3);
+ ls.forEach((s,i)=>{while(x.font=font,x.measureText(s).width>W-M*2+20&&s.length>2)s=s.slice(0,-2)+'…';T(x,s,M,y+i*lh,font,t.ink,'left',small?'-3px':'-5px')});y+=(ls.length-1)*lh+66;
+ T(x,`${o.total} ${o.total===1?'perfume':'perfumes'}`,M,y,`500 36px ${UI}`,t.acc);y+=46;
+ const show=items.slice(0,tall?9:6),n=show.length,cols=n===1?1:n===2||n===4?2:3,rows=Math.ceil(n/cols),g=20,w=(W-M*2-g*(cols-1))/cols,nm=58,room=(foot-60-y-g*(rows-1))/rows-nm,h=Math.min(w*1.3,room);
+ show.forEach((it,i)=>{const cx=M+(i%cols)*(w+g),cy=y+Math.floor(i/cols)*(h+nm+g);x.save();x.beginPath();x.roundRect(cx,cy,w,h,26);x.clip();x.fillStyle=it.img?t.tile:it.bg;x.fillRect(cx,cy,w,h);
+  if(it.img){x.globalCompositeOperation='multiply';const k=Math.min(w/it.img.width,h/it.img.height);x.drawImage(it.img,cx+(w-it.img.width*k)/2,cy+(h-it.img.height*k)/2,it.img.width*k,it.img.height*k)}
+  else{const fs=cols===1?90:cols===2?56:44,ff=`400 ${fs}px Newsreader`,ws=wrap(x,it.n,ff,w-40).slice(0,4);ws.forEach((s,j)=>T(x,s,cx+w/2,cy+h/2+fs*.35+(j-(ws.length-1)/2)*fs*1.1,ff,it.fg,'center'))}
+  x.restore();let s=it.n;const nf=`600 30px ${UI}`;x.font=nf;while(x.measureText(s).width>w-4&&s.length>2)s=s.slice(0,-2).trimEnd()+'…';T(x,s,cx,cy+h+42,nf,t.ink)});
+ T(x,o.link,M,foot,`500 34px ${UI}`,t.mute);if(o.total>n)T(x,`+ ${o.total-n} more`,W-M,foot,`600 34px ${UI}`,t.ink,'right');return c.toDataURL('image/jpeg',.92)}
 /* fmt: story, post, photo, sticker, guess. d: the log, f/b: its scents, o: {handle, date, link, photo} */
 export function makeCard(fmt,d,f,b,o){
  const h=H[f.h],W=fmt==='sticker'?900:1080,Y=fmt==='post'?1350:fmt==='sticker'?1000:1920,M=84;

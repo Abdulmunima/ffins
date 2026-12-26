@@ -3,7 +3,7 @@
 import { F, fr } from './catalog.js';
 import { seed } from './share.js';
 
-const KEY = 'ffins-demo-2', store = sessionStorage;
+const KEY = 'ffins-demo-3', store = sessionStorage;
 if (location.pathname === '/demo' || new URLSearchParams(location.search).has('demo')) { if (!store.getItem(KEY)) store.setItem(KEY, '{}'); if (location.pathname === '/demo') history.replaceState(null, '', '/'); }
 export const inDemo = !!store.getItem(KEY);
 export const leaveDemo = () => { store.removeItem(KEY); location.href = '/' };
@@ -159,13 +159,22 @@ const REVIEWS = [
   ['aisha', 'honour', 4.5, '8h+', 'Strong', 'Yes', 'White flowers for people with opinions.'],
   ['layla', VAN28, 4, '6–8h', 'Moderate', 'Yes', 'Good alone, better under something else.'],
 ];
+// owner, name, words, days ago, likes from outside the demo, [perfume, why]
+const LISTS = [
+  ['sama', 'After midnight', 'For when the good shoes are already off.', 1, 312, [[JAZZ, 'The bar.'], [STEM, 'The dessert.'], ['tobacco', 'The coat you borrow.'], ['oud', ''], [ANGEL, 'Cognac, basically.'], ['interlude', 'Only if you mean it.']]],
+  ['lina', 'Weddings', 'Yours, theirs, and the one you weren’t sure about.', 2, 128, [[BR, 'Everyone will ask. Let them.'], ['honour', 'White flowers without the bouquet.'], [DEL, 'For the photos.'], [SON, 'Outdoor ones.'], [ROSES, 'Morning ceremony.']]],
+  ['sama', 'Cold weather only', 'Don’t open these before November.', 6, 204, [['oud', 'Dry and quiet.'], ['interlude', 'A bonfire in a suit.'], ['tobacco', ''], ['spice', 'Handwarmer.'], ['santal', '']]],
+  ['lina', 'Rainy days', null, 9, 77, [[LOVE, 'Clean sheets.'], [PHILO, 'Wet leaves.'], [NIL, ''], [MIEL, 'When you still have to go to work.']]],
+  ['khalid', 'Your first five', 'If a friend asks where to start, send them this.', 4, 96, [['aventus', 'So you know what the fuss is about.'], [KHAM, 'Costs very little, smells like a lot.'], [TERRE, 'Goes with everything.'], ['santal', ''], [ACQUA, 'Summer, solved.']]],
+  ['demo', 'Winter favourites', 'The ones I reach for when it’s dark by five.', 3, 0, [['interlude', 'One spray.'], [KHAM, 'Dates and cinnamon.'], ['santal', '']]],
+];
 const TALK = [[0, 'aisha', 'It’s so good on you. How many sprays?'], [0, 'khalid', 'The best Amouage they’ve made in years.'], [2, 'sofia', 'Trying this pairing tonight.'], [3, 'james', 'Which size did you get?'], [3, 'noor', 'Try it with something smoky under it.'], [4, 'demo', 'One spray or two?'], [4, 'noor', 'One. Always one.'], [7, 'noor', 'Your aunt has taste.'], [8, 'yuki', 'This one goes everywhere with me.'], [9, 'khalid', 'Welcome to the club.'], [13, 'layla', 'I need to smell this.'], [16, 'aisha', 'Same. Every year.'], [18, 'omar', 'They always do.'], [24, 'maya', 'The light in this photo. Wow.'], [24, 'sama', 'Sunday in a bottle.'], [24, 'aisha', 'Is it more rose or more soap?'], [24, 'lina', 'Rose first, then clean skin.'], [25, 'lina', 'Okay, I need to try these two together.'], [25, 'khalid', 'Which one goes on first?'], [25, 'sama', 'Jazz Club first. Cherry on the wrists.'], [25, 'noor', 'I was one of the three strangers.'], [27, 'james', 'Best bottle of the lot.'], [31, 'aisha', 'The flowers!']];
 // the rest of their diaries: days ago and which post's perfume and photo it repeats
 const AGAIN = { lina: [[1, 2], [4, 2], [6, 0], [7, 2], [9, 4], [10, 2], [13, 6], [14, 2], [16, 0], [17, 2], [19, 2], [21, 7], [22, 2], [24, 6], [26, 2], [29, 4], [31, 2], [34, 0], [38, 2]], sama: [[1, 3], [2, 1], [4, 5], [5, 1], [7, 3], [8, 1], [9, 8], [10, 1], [12, 3], [13, 5], [15, 1], [16, 3], [18, 8], [19, 1], [20, 5], [22, 1], [23, 3], [24, 9], [25, 1], [28, 5], [30, 1], [33, 3], [36, 8]] }, FIRST = 24;
 const FOLLOWS = { lina: ['sama', 'maya', 'aisha'], sama: ['lina', 'khalid', 'noor'], demo: ['noor', 'khalid', 'elif'], noor: ['demo', 'aisha', 'khalid', 'sama'], khalid: ['demo', 'noor', 'omar', 'sama'], maya: ['aisha', 'sofia', 'lina'], omar: ['khalid', 'daniel', 'demo'], elif: ['demo', 'yuki', 'james'], james: ['elif', 'demo'], layla: ['sofia', 'noor'], yuki: ['elif'], sofia: ['layla', 'maya'], daniel: ['omar'], aisha: ['noor', 'maya', 'lina'] };
 
 function build() {
-  const s = { logs: [], reviews: [], shelf: [], follows: [], likes: [], comments: [], frags: [...ADDED], guesses: [], city: 'Doha', hidden: [], handle: 'demo', bio: ABOUT.demo[0], top: ABOUT.demo[1], n: 1000 };
+  const s = { logs: [], reviews: [], shelf: [], follows: [], likes: [], comments: [], lists: [], frags: [...ADDED], guesses: [], city: 'Doha', hidden: [], handle: 'demo', bio: ABOUT.demo[0], top: ABOUT.demo[1], n: 1000 };
   POSTS.forEach(([h, d, frag, frag2, rating, occasion, compliments, note, pic], i) => {
     const id = 'demo-log-' + i; s.logs.push({ id, code: 'demo' + i, user_id: uid(h), day: day(d), frag, frag2, rating, compliments, occasion, note, visibility: 'all', created_at: ago(d, pic ? (h === 'lina' ? .3 : .6) : 1 + i % 5).toISOString(), ...(pic && { photo: PIC(pic), thumb: PIC(pic + '-s') }) });
     const r = seed(id); NAMES.forEach(p => { if (p !== h && r() < .45) s.likes.push([uid(p), 'l:' + id]) });
@@ -173,6 +182,7 @@ function build() {
   for (const h in AGAIN) AGAIN[h].forEach(([d, k], i) => { const o = s.logs[FIRST + k]; s.logs.push({ ...o, id: `demo-again-${h}-${i}`, code: `demo-${h}-${i}`, day: day(d), rating: 0, occasion: null, compliments: 0, note: null, created_at: ago(d, 8).toISOString(), again: 1 }) });
   REVIEWS.forEach(([h, frag, stars, longevity, projection, fbw, body], i) => s.reviews.push({ user_id: uid(h), frag, stars, longevity, projection, fbw, body: body || null, updated_at: ago(i % 40).toISOString() }));
   for (const h of NAMES) { PEOPLE[h][1].forEach(f => s.shelf.push([uid(h), f, 'have'])); PEOPLE[h][2].forEach(f => s.shelf.push([uid(h), f, 'want'])); FOLLOWS[h].forEach(t => s.follows.push([uid(h), uid(t)])) }
+  LISTS.forEach(([h, title, note, d, , items], i) => { const id = 'demo-list-' + i; s.lists.push({ id, code: 'demolist' + i, user_id: uid(h), title, note, visibility: 'all', items: items.map(([f, w]) => ({ f, w })), created_at: ago(d).toISOString(), updated_at: ago(d).toISOString() }); const r = seed(id); NAMES.forEach(p => { if (p !== h && p !== 'demo' && r() < .4) s.likes.push([uid(p), 't:' + id]) }) });
   TALK.forEach(([l, h, body], i) => s.comments.push({ id: 'demo-com-' + i, log_id: 'demo-log-' + l, user_id: uid(h), body, created_at: ago(0, 13 - i).toISOString() }));
   return s;
 }
@@ -182,6 +192,7 @@ const ME = uid('demo'), ok = v => Promise.resolve(v), now = () => new Date().toI
 const handle = u => u === ME ? S.handle : who(u), face = u => u === ME ? S.avatar || null : FACE[who(u)] || null, named = x => ({ ...x, profiles: { handle: handle(x.user_id), avatar: face(x.user_id) } });
 const dataUrl = b => new Promise(done => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(b) }); // demo photos never leave the tab
 const post = l => ({ ...named(l), comments: [{ count: S.comments.filter(c => c.log_id === l.id).length }] });
+const listed = l => { const x = named(l); x.profiles.look = l.user_id === ME ? S.look || null : LOOK[who(l.user_id)] || null; return x };
 const newest = (a, b) => b.created_at.localeCompare(a.created_at), byDay = (a, b) => b.day.localeCompare(a.day) || newest(a, b), recent = (a, b) => b.updated_at.localeCompare(a.updated_at);
 const shelfOf = u => S.shelf.filter(x => x[0] === u).map(([, frag, kind]) => ({ frag, kind })), joined = u => ago(PEOPLE[who(u)][0]).toISOString();
 const toggle = (k, row, on) => { const same = x => x.every((v, i) => v === row[i]); S[k] = S[k].filter(x => !same(x)); if (on) S[k].unshift(row); return ok(save()) };
@@ -193,8 +204,13 @@ export const demoDb = {
   signUp: () => ok({}), signIn: () => ok({}), signOut: async () => { leaveDemo(); return {} }, forgot: () => ok({}), setPassword: () => ok({}), upgrade: () => ok({}), wantedHandle: () => ok(''), deleteMe: async () => { leaveDemo(); return {} },
   photoUrl: x => x,
   handleFree: h => ok(h === S.handle || !NAMES.includes(h)), saveProfile: h => { S.handle = h; return ok(save()) }, async saveAbout(x, blob) { S.bio = x.bio; S.top = x.top; S.avatar = blob ? await dataUrl(blob) : x.avatar || null; save(); return { data: { avatar: S.avatar } } }, async saveLook(look, cover, blob) { S.look = look; S.cover = blob ? await dataUrl(blob) : cover || null; save(); return { data: { cover: S.cover } } }, saveCity: c => { S.city = c; return ok(save()) }, saveHidden: ids => { S.hidden = ids; return ok(save()) },
-  mine: () => ok({ profile: { handle: S.handle, created_at: joined(ME), bio: S.bio, top: S.top, avatar: S.avatar, cover: S.cover || null, look: S.look || null }, city: S.city, hidden: S.hidden, logs: S.logs.filter(l => l.user_id === ME).sort(byDay).map(post), reviews: S.reviews.filter(r => r.user_id === ME).sort(recent), shelf: shelfOf(ME), follows: S.follows.filter(x => x[0] === ME).map(x => x[1]), likes: S.likes.filter(x => x[0] === ME).map(x => x[1]) }),
+  mine: () => ok({ profile: { handle: S.handle, created_at: joined(ME), bio: S.bio, top: S.top, avatar: S.avatar, cover: S.cover || null, look: S.look || null }, city: S.city, hidden: S.hidden, logs: S.logs.filter(l => l.user_id === ME).sort(byDay).map(post), reviews: S.reviews.filter(r => r.user_id === ME).sort(recent), shelf: shelfOf(ME), lists: S.lists.filter(l => l.user_id === ME).sort(recent).map(listed), follows: S.follows.filter(x => x[0] === ME).map(x => x[1]), likes: S.likes.filter(x => x[0] === ME).map(x => x[1]) }),
   setFollow: (t, on) => toggle('follows', [ME, t], on), setShelf: (f, k, on) => toggle('shelf', [ME, f, k], on), setLike: (i, on) => toggle('likes', [ME, i], on),
+  saveList(row, old) { let l = old && S.lists.find(x => x.id === old); if (l) Object.assign(l, row, { updated_at: now() }); else { l = { ...row, id: id(), user_id: ME, created_at: now(), updated_at: now() }; l.code = l.id; S.lists.push(l) } save(); return ok({ data: listed(l) }) },
+  deleteList: i => { S.lists = S.lists.filter(l => l.id !== i); return ok(save()) },
+  lists: n => ok(S.lists.filter(l => l.visibility === 'all').sort(newest).slice(0, n).map(listed)),
+  list: code => { const l = S.lists.find(x => x.code === code); return ok(l ? listed(l) : { missing: 1 }) },
+  listsWith: f => ok(S.lists.filter(l => l.visibility === 'all' && l.items.some(x => x.f === f)).sort(newest).map(listed)),
   async saveLog(row, old, pic) { if (pic) { row.photo = await dataUrl(pic.big); row.thumb = await dataUrl(pic.small) } let l = S.logs.find(x => old ? x.id === old : x.user_id === ME && x.day === row.day && x.frag === row.frag); if (l) Object.assign(l, row); else { l = { ...row, id: id(), user_id: ME, created_at: now() }; l.code = l.id; S.logs.push(l) } if (!l.photo) l.thumb = null; save(); return { data: post(l) } },
   deleteLog: ({ id: i }) => { S.logs = S.logs.filter(l => l.id !== i); return ok(save()) },
   saveReview(row) { let r = S.reviews.find(x => x.user_id === ME && x.frag === row.frag); if (!r) { r = { user_id: ME }; S.reviews.push(r) } Object.assign(r, row, { updated_at: now() }); save(); return ok({ data: { ...r } }) },
@@ -204,17 +220,17 @@ export const demoDb = {
   report: () => ok({}), openReports: () => ok([]), settle: () => ok({}), claim: () => ok({}),
   userFrags: () => ok(S.frags),
   stats: () => ok([...new Set(S.reviews.map(r => r.frag))].map(frag => { const rs = S.reviews.filter(r => r.frag === frag && r.stars > 0), b = rs.filter(r => r.fbw); return { frag, n: rs.length, avg: rs.length ? Math.round(rs.reduce((a, r) => a + +r.stars, 0) / rs.length * 10) / 10 : 0, longevity: top(rs, 'longevity'), projection: top(rs, 'projection'), fbw_n: b.length, fbw_yes: b.filter(r => r.fbw === 'Yes').length } }).filter(x => x.n)),
-  likeCounts: items => ok(Object.fromEntries(items.map(i => [i, S.likes.filter(x => x[1] === i).length + ((POSTS[i.split('demo-log-')[1]] || [])[9] || 0)]))),
+  likeCounts: items => ok(Object.fromEntries(items.map(i => [i, S.likes.filter(x => x[1] === i).length + ((POSTS[i.split('demo-log-')[1]] || [])[9] || 0) + ((LISTS[i.split('demo-list-')[1]] || [])[4] || 0)]))),
   feed: (ids, n) => ok(S.logs.filter(l => l.visibility === 'all' && !l.again && (!ids || ids.includes(l.user_id))).sort(newest).slice(0, n).map(post)),
   alsoLove(mine) { const love = new Map(); const add = (u, f) => { if (u !== ME) love.set(u, (love.get(u) || new Set()).add(f)) }; S.reviews.forEach(r => r.stars >= 4 && add(r.user_id, r.frag)); S.logs.forEach(l => l.rating >= 4 && add(l.user_id, l.frag)); S.shelf.forEach(([u, f, k]) => k === 'have' && add(u, f)); const out = {}, fans = {}; for (const fs of love.values()) for (const b of fs) { fans[b] = (fans[b] || 0) + 1; for (const a of fs) if (a !== b && mine.includes(a) && !mine.includes(b)) { const k = a + '|' + b; out[k] = (out[k] || 0) + 1 } } return ok(Object.entries(out).filter(x => x[1] > 1).map(([k, people]) => { const [src, frag] = k.split('|'); return { src, frag, people, fans: fans[frag] } })) },
   fragReviews: f => ok(S.reviews.filter(r => r.frag === f).sort(recent).map(named)),
   post: code => { const l = S.logs.find(x => x.code === code); return ok(l ? post(l) : { missing: 1 }) },
   comments: i => ok(S.comments.filter(c => c.log_id === i).sort((a, b) => a.created_at.localeCompare(b.created_at)).map(named)),
   people: q => ok(NAMES.map(h => ({ id: uid(h), handle: handle(uid(h)), avatar: face(uid(h)) })).filter(p => p.handle.includes(q || ''))),
-  async person(h) { const n = NAMES.find(x => handle(uid(x)) === h); if (!n) return { missing: 1 }; const u = uid(n); return { id: u, handle: h, created_at: joined(u), bio: u === ME ? S.bio : ABOUT[n][0], top: u === ME ? S.top : ABOUT[n][1], avatar: face(u), ...(u === ME ? { look: S.look || null, cover: S.cover || null } : { look: LOOK[n] || null, cover: (LOOK[n] || {}).cover || null, at: (LOOK[n] || {}).at }), logs: S.logs.filter(l => l.user_id === u && l.visibility === 'all').sort(byDay).map(post), reviews: S.reviews.filter(r => r.user_id === u).sort(recent), shelf: shelfOf(u), followers: await demoDb.followers(u) } },
+  async person(h) { const n = NAMES.find(x => handle(uid(x)) === h); if (!n) return { missing: 1 }; const u = uid(n); return { id: u, handle: h, created_at: joined(u), bio: u === ME ? S.bio : ABOUT[n][0], top: u === ME ? S.top : ABOUT[n][1], avatar: face(u), ...(u === ME ? { look: S.look || null, cover: S.cover || null } : { look: LOOK[n] || null, cover: (LOOK[n] || {}).cover || null, at: (LOOK[n] || {}).at }), logs: S.logs.filter(l => l.user_id === u && l.visibility === 'all').sort(byDay).map(post), reviews: S.reviews.filter(r => r.user_id === u).sort(recent), shelf: shelfOf(u), lists: S.lists.filter(l => l.user_id === u && l.visibility === 'all').sort(recent).map(listed), followers: await demoDb.followers(u) } },
   followers: u => ok(S.follows.filter(x => x[1] === u).length + (FANS[who(u)] || 0)),
   guess(log_id, pick) { const l = S.logs.find(x => x.id === log_id); S.guesses.push([log_id, pick === l.frag]); return ok(save()) },
   guessStats(i) { const g = S.guesses.filter(x => x[0] === i), n = 4 + Math.floor(seed(i)() * 9), r = Math.floor(n * .6); return ok({ n: n + g.length, right: r + g.filter(x => x[1]).length }) },
 };
 // a typo in the sample data should be loud while developing
-if (import.meta.env.DEV) [...POSTS.flatMap(p => [p[2], p[3]]), ...REVIEWS.map(r => r[1]), ...NAMES.flatMap(n => ABOUT[n][1]), ...NAMES.flatMap(n => [...PEOPLE[n][1], ...PEOPLE[n][2]])].forEach(f => { if (f && !fr(f) && !ADDED.some(a => a.id === f)) console.error('demo: no perfume', f, F.length) });
+if (import.meta.env.DEV) [...LISTS.flatMap(l => l[5].map(x => x[0])), ...POSTS.flatMap(p => [p[2], p[3]]), ...REVIEWS.map(r => r[1]), ...NAMES.flatMap(n => ABOUT[n][1]), ...NAMES.flatMap(n => [...PEOPLE[n][1], ...PEOPLE[n][2]])].forEach(f => { if (f && !fr(f) && !ADDED.some(a => a.id === f)) console.error('demo: no perfume', f, F.length) });
