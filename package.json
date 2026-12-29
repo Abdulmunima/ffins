@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "node scripts/catalog.js && vite",
+    "build": "node scripts/catalog.js && vite build",
     "preview": "vite preview"
   },
   "keywords": [],

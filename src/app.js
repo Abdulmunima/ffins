@@ -1,20 +1,20 @@
 import { db as liveDb } from './db.js';
-import { demoDb, inDemo, leaveDemo } from './demo.js';
+import { inDemo, leaveDemo } from './mode.js';
 import { addExamples, isExample } from './examples.js';
-import { G, H, F, fr, addUserFrag, addRows, houseId } from './catalog.js';
+import { G, H, F, fr, houseId, addRow, addNews, loaded } from './catalog.js';
 import { picksFor, loved, similar } from './picks.js';
 import { seed, stars, FONTS, clues, postCard as postPic, shelfCard } from './share.js';
 import { sorted, mountAz, azHeight, LETTERS } from './az.js';
 import { openPhoto, place, move, zoom, finish } from './photo.js';
 import './style.css';
 
-const db = inDemo ? { ...demoDb, catalog: liveDb.catalog, bottleUrl: liveDb.bottleUrl } : addExamples(liveDb);   // /demo runs the same app on made-up people
+let db = inDemo ? liveDb : addExamples(liveDb);   // the demo swaps in its made-up people when it starts
 
 /* ---------- state ---------- */
 const app = document.getElementById('app');
 let ME = null;                  // {profile, logs, reviews, shelf, follows, likes} once signed in
 let V_ = 'home', A_ = null;     // current screen and its argument
-let moving = null, azAt = null, sheet = null, tmp = {}, form = {}, ready = false, listed = false, depth = 0, STATS = {}, LIKES = {};
+let moving = null, azAt = null, sheet = null, tmp = {}, form = {}, ready = false, listed = false, stocked = false, depth = 0, STATS = {}, LIKES = {};
 let ui = { q: '', fam: '', feed: 'all', n: 20, tab: '', more: 40 };
 let CACHE = {}, asked = {};
 const signedIn = () => !!(ME && ME.profile);
@@ -29,7 +29,7 @@ const dayD = k => { const [y, m, d] = k.split('-').map(Number); return new Date(
 const fmt = k => { const t = today(); if (k === t) return 'today'; const y = new Date(); y.setDate(y.getDate() - 1); if (k === dkey(y)) return 'yesterday'; const d = dayD(k); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }) };
 const plural = (n, w, ws) => `${n.toLocaleString('en-GB')} ${n === 1 ? w : ws || w + 's'}`;
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f’']/g, '').toLowerCase();
-const ICON = { flask: '<path d="M9.5 8.500V4h5v4.500"/><rect x="5.500" y="8.500" width="13" height="11.500" rx="1.500"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', back: '<path d="M15 5l-7 7 7 7"/>', share: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', home: '<path d="M4 11l8-6.5 8 6.5V20h-5.5v-5h-5v5H4z"/>', user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', gear: '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2.2"/><circle cx="9" cy="16" r="2.2"/>', talk: '<path d="M5 5.5h14v10h-8l-4 3.5v-3.5H5z"/>', star: '<path d="M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.700l5.600-.7z"/>', mark: '<path d="M7 4h10v16l-5-4-5 4z"/>', own: '<circle cx="12" cy="12" r="8.500"/><path d="M8.300 12.300l2.500 2.500 5-5.300"/>', photo: '<path d="M4 7.500h3.500L9 5h6l1.500 2.500H20V19H4z"/><circle cx="12" cy="13" r="3.400"/>', flag: '<path d="M6 20V5h11l-2 3.500 2 3.500H6"/>', more: '<circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/>' };
+const ICON = { flask: '<path d="M9.5 8.500V4h5v4.500"/><rect x="5.500" y="8.500" width="13" height="11.500" rx="1.500"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', back: '<path d="M15 5l-7 7 7 7"/>', share: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', home: '<path d="M4 11l8-6.5 8 6.5V20h-5.5v-5h-5v5H4z"/>', user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', photo: '<path d="M4 7.500h3.500L9 5h6l1.500 2.500H20V19H4z"/><circle cx="12" cy="13" r="3.400"/>', flag: '<path d="M6 20V5h11l-2 3.500 2 3.500H6"/>', more: '<circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/>' };
 const ic = (n, sw = 1.6) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 function toast(t) { document.querySelectorAll('.toast').forEach(x => x.remove()); const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 3200) }
 const copyText = (u, msg) => navigator.clipboard ? navigator.clipboard.writeText(u).then(() => toast(msg), () => toast(u)) : toast(u);
@@ -39,17 +39,17 @@ function use(key, fn) { if (!asked[key]) { asked[key] = 1; fn().then(v => { if (
 const dropLists = () => { for (const k in asked) if (/^(lists|list|in):/.test(k)) delete asked[k] };
 const refresh = key => { delete asked[key] };
 const wait = v => !v ? '<p class="mute load" role="status">Loading…</p>' : v.err ? '<div class="empty"><p class="m0">We couldn’t load this.</p><button class="pill s w mt" data-act="retry">Try again</button></div>' : '';
-async function withLikes(p) { const v = await p; if (Array.isArray(v)) Object.assign(LIKES, await db.likeCounts(v.map(x => 'l:' + x.id))); return v }
+/* how many likes: asked for once we have the things themselves, and filled in when it's back */
+const countLikes = (kind, xs) => { xs = xs.filter(x => x && x.id); if (xs.length) db.likeCounts(xs.map(x => kind + x.id)).then(n => { Object.assign(LIKES, n); draw() }) };
+const withLikes = async (p, kind = 'l:') => { const v = await p; if (v) countLikes(kind, Array.isArray(v) ? v : [v]); return v };
 
 /* ---------- pictures ---------- */
-/* a perfume is its bottle photo, or its name on one soft colour when we have no photo */
-const TONE = { cit: ['#EFE5B8', '#54460D'], flo: ['#DED5E6', '#43305B'], grn: ['#D3DFCD', '#2F4A2C'], spi: ['#EFCBB8', '#6E2410'], aq: ['#CBDDE4', '#1E4556'], smk: ['#D8D7D2', '#33393B'], fru: ['#EFCCC7', '#6B2530'], ros: ['#F0D1D7', '#74203A'], wfl: ['#F1E4D4', '#5E4428'], msk: ['#E6DACE', '#54402F'], dry: ['#DCDFC8', '#3F4A26'], ear: ['#D6D4BE', '#3F3D22'], van: ['#F0DFC2', '#64400F'], cof: ['#D9C5B4', '#4A2C1A'], tob: ['#DECAA7', '#4F3710'], lea: ['#DDC1AA', '#57290F'], booz: ['#EFCCA0', '#66300E'], oud: ['#D5C5D0', '#47203F'], saf: ['#F2D1A0', '#6B350A'], hon: ['#F3DDA6', '#5F410A'], dat: ['#E6CDB8', '#5B2C17'] };
-const bottleUrl = (f, little) => f.img === 1 ? `/img/b/${f.id}.jpg` : db.bottleUrl(f.img, little);
-const bottle = (f, little) => `background-image:url(${bottleUrl(f, little)})`, bt = f => f.img === 1 ? 'bt' : 'bt cut';
-const stand = (f, cls = '') => f.img ? img(bottleUrl(f), `${f.n} bottle`, `${f.img === 1 ? 'white ' : ''}${cls}`) : '';   // a bottle on its own, nothing behind it
+/* a perfume is its bottle photo, or its name in a thin frame when we have no photo */
+const bottleUrl = (f, little) => db.bottleUrl(f.img, little);
+const stand = (f, cls = '') => f.img ? img(bottleUrl(f), `${f.n} bottle`, cls) : '';   // a bottle on its own, nothing behind it
 const cut = (f, little) => img(bottleUrl(f, little), '');   // loads as it scrolls into view
-const pic = (f, cls = '', o = {}) => f.img && f.img !== 1 ? `<span class="pic bt cut ${cls}">${cut(f)}</span>` : f.img ? `<span class="pic ${bt(f)} ${cls}" style="${bottle(f)}"></span>` : `<span class="pic ty ${cls}">${o.h1 ? `<h1 class="nm">${esc(f.n)}</h1>` : `<span${f.n.length > 16 || f.n.split(/\s+/).some(w => w.length > 9) ? ' class="long"' : ''}>${esc(f.n)}</span>`}</span>`;
-const mark = (f, big) => f.img && f.img !== 1 ? `<span class="mark bt cut">${cut(f, !big)}</span>` : f.img ? `<span class="mark ${bt(f)}" style="${bottle(f, !big)}"></span>` : `<span class="mark ty" aria-hidden="true">${esc([...f.n.replace(/^((the|le|la|un|une)\s+|l[’'])/i, '') || f.n][0].toUpperCase())}</span>`;
+const pic = (f, cls = '') => f.img ? `<span class="pic bt ${cls}">${cut(f)}</span>` : `<span class="pic ty ${cls}"><span${f.n.length > 16 || f.n.split(/\s+/).some(w => w.length > 9) ? ' class="long"' : ''}>${esc(f.n)}</span></span>`;
+const mark = (f, big) => f.img ? `<span class="mark bt">${cut(f, !big)}</span>` : `<span class="mark ty" aria-hidden="true">${esc([...f.n.replace(/^((the|le|la|un|une)\s+|l[’'])/i, '') || f.n][0].toUpperCase())}</span>`;
 const FAMS = Object.keys(G);
 /* photos people add. Ones already loaded show at once when the screen redraws */
 const LOADED = new Set();
@@ -104,7 +104,6 @@ const likeB = key => { const on = ME && ME.likes.includes(key), n = LIKES[key] |
 const handleOf = l => l.profiles && l.profiles.handle || ME && l.user_id === db.uid && ME.profile.handle || 'someone';
 const whoOf = l => l.profiles || (ME && l.user_id === db.uid ? ME.profile : { handle: 'someone' });
 const AT = { Work: 'at work', Date: 'on a date', Wedding: 'at a wedding', Majlis: 'at the majlis', Eid: 'for Eid', 'Night out': 'on a night out', Gym: 'at the gym' };
-const cap = s => s[0].toUpperCase() + s.slice(1);
 const flink = f => `<a ${link('frag', f.id)}>${esc(f.n)}</a>`, hlink = f => `<a ${link('house', f.h)}>${esc(H[f.h].n)}</a>`;
 /* people's own words, as big as their length allows. Arabic needs more room between lines */
 const wsize = t => t.length > 170 ? ' s4' : t.length > 90 ? ' s3' : t.length > 48 ? ' s2' : '';
@@ -167,9 +166,8 @@ V.picks = () => { const ps = myPicks(18); return `<div class="scr">${hd(backB)}<
 const itemsOf = l => (Array.isArray(l.items) ? l.items : []).filter(x => x && typeof x.f === 'string' && fr(x.f)).map(x => ({ f: fr(x.f), w: typeof x.w === 'string' ? x.w : '' }));
 const listCount = l => plural(itemsOf(l).length, 'perfume');
 const lcard = (l, u, who) => { const xs = itemsOf(l).slice(0, 3); return `<a class="lcard" ${link('list', l.code)}><span class="lpics n${xs.length}">${xs.map(x => u ? ownPic(u, x.f) : pic(x.f)).join('') || '<span class="pic add off"></span>'}</span><b>${esc(l.title)}</b><span class="mute sm">${listCount(l)}${who && l.profiles ? ' · ' + esc(l.profiles.handle) : ''}${isEx(l.id) ? ' · Example' : ''}${l.visibility === 'me' ? ' · only you' : ''}</span></a>` };
-async function listLikes(p) { const v = await p, ls = Array.isArray(v) ? v : v && v.id ? [v] : []; if (ls.length) Object.assign(LIKES, await db.likeCounts(ls.map(x => 't:' + x.id))); return v }
-const homeLists = () => { const ls = use('lists:12', () => db.lists(12)); return Array.isArray(ls) && ls.length ? `<section class="pks" aria-label="Lists"><div class="ph"><h2 class="h2">Lists</h2><a class="lk" ${link('lists')}>See all</a></div><div class="rail lists">${ls.map(l => lcard(l, null, 1)).join('')}</div></section>` : '' };
-const getList = () => signedIn() && ME.lists.find(l => l.code === A_) || use('list:' + A_, () => listLikes(db.list(A_)));
+const homeLists = () => { const ls = use('lists:12', () => db.lists(12)); return stocked && Array.isArray(ls) && ls.length ? `<section class="pks" aria-label="Lists"><div class="ph"><h2 class="h2">Lists</h2><a class="lk" ${link('lists')}>See all</a></div><div class="rail lists">${ls.map(l => lcard(l, null, 1)).join('')}</div></section>` : '' };
+const getList = () => signedIn() && ME.lists.find(l => l.code === A_) || use('list:' + A_, () => withLikes(db.list(A_), 't:'));
 V.lists = () => { const ls = use('lists:60', () => db.lists(60)); return `<div class="scr">${hd(backB)}<h1 class="h1">Lists</h1><p class="lede">Weddings, rainy days, under $50. Make one and share it.</p><div><button class="pill s" data-act="newlist">Make a list</button></div>${wait(ls) || (ls.length ? `<div class="lgrid">${ls.map(l => lcard(l, null, 1)).join('')}</div>` : empty('No lists yet. Yours can be the first.'))}</div>` };
 V.list = () => { const l = getList(), w = wait(l); if (w) return `<div class="scr">${hd(backB)}${w}</div>`; if (l.missing) return `<div class="scr">${hd(backB)}${empty('This list was deleted, or it’s private.', '<button class="pill s mt" data-go="lists">See other lists</button>')}</div>`; if (!listed) return `<div class="scr">${hd(backB)}${wait()}</div>`;
   const xs = itemsOf(l), mine = l.user_id === db.uid, h = l.profiles.handle; return `<div class="scr">${hd(backB, `<button class="ib" data-act="lmenu" aria-label="More options">${ic('more', 3)}</button>`)}<h1 class="h1 big">${esc(l.title)}</h1><a class="lby" ${link('user', h)}>${av(l.profiles)}<span><b>${esc(h)}</b>${ex(l.id)} <span class="mute">${listCount(l)}${l.visibility === 'me' ? ' · only you' : ''}</span></span></a>${l.note ? `<p class="serif lnote">${esc(l.note)}</p>` : ''}
@@ -189,7 +187,7 @@ const landLooks = () => { if (!db.examples) return ''; const us = ['lina', 'sama
 const landing = () => { const feed = use('feed:all', () => withLikes(db.feed(null, 6)));
   return `<div class="scr full land"><section class="hero"><div class="heroin"><div class="hd"><span class="wm">ffins</span><button class="pill s w" data-go="login">Log in</button></div><div><h1>Remember every perfume you wear. Find your next one.</h1><p>ffins is a free app for logging, rating and sharing fragrances.</p><div class="cta"><button class="pill full wh" data-go="signup"><span>Create free account</span>${ic('arrow')}</button><button class="pill full gh" data-go="az"><span>Look around first</span></button></div></div></div></section>
   <h2 class="h2">How it works</h2><ol class="steps">${STEPS.map(([a, b], i) => `<li><i>${i + 1}</i><span><b>${a}</b><br><span class="mute">${b}</span></span></li>`).join('')}</ol>
-  ${Array.isArray(feed) && feed.length ? `<h2 class="h2">What people are wearing</h2>${exNote(feed)}<div class="lfeed">${cards(feed)}</div>` : ''}${landLooks()}${homeLists()}<div class="lcta"><h2 class="h1">Start your own</h2><button class="pill" data-go="signup">Create free account</button></div><p class="alt sm mute"><a ${link('privacy')}>What we store</a></p></div>` };
+  ${stocked && Array.isArray(feed) && feed.length ? `<h2 class="h2">What people are wearing</h2>${exNote(feed)}<div class="lfeed">${cards(feed)}</div>` : ''}${landLooks()}${homeLists()}<div class="lcta"><h2 class="h1">Start your own</h2><button class="pill" data-go="signup">Create free account</button></div><p class="alt sm mute"><a ${link('privacy')}>What we store</a></p></div>` };
 
 /* the first week of a month, last month's picture is ready */
 const readyMonth = () => { const m = shiftM(today().slice(0, 7), -1); return +today().slice(8) < 8 && monthOf(m).length > 2 ? `<button class="step mready" data-act="sharemonth" data-id="${m}"><span><b>Your ${monthName(m)} is ready</b><br><span class="mute sm">Everything you wore, in one picture</span></span>${ic('arrow')}</button>` : '' };
@@ -222,7 +220,7 @@ V.search = () => {
       : t === 'p' ? `<div class="mt">${wait(ppl) || (ppl.length ? `<div class="list">${ppl.map(prow).join('')}</div>` : empty('Nobody with that username.'))}</div>`
         : `<div class="list mt">${hs.map(h => `<a class="row two2" ${link('house', h.id)}><span><b>${esc(h.n)}</b><br><span class="mute sm">${plural(inHouse(h.id), 'perfume')}${h.city ? ' · ' + h.city : ''}</span></span>${ic('arrow')}</a>`).join('') || '<p>No brand with that name.</p>'}</div>`}</div>` };
 
-V.az = () => `<div class="scr az" tabindex="0" aria-label="All perfumes, A to Z"><div class="azs"><h1 class="vh">Perfumes</h1><div class="azn">${listed ? '' : '<p class="azw mute" role="status">Loading…</p>'}</div><div class="aztop"><b>Perfumes</b><a ${link('search')}>${ic('search')}Search</a></div>
+V.az = () => `<div class="scr az" tabindex="0" aria-label="All perfumes, A to Z"><div class="azs"><h1 class="vh">Perfumes</h1><div class="azn"></div><div class="aztop"><b>Perfumes</b><a ${link('search')}>${ic('search')}Search</a></div>
   <div class="azl" role="group" aria-label="Jump to a letter">${LETTERS.map(l => `<button data-l="${l}" aria-label="${l === '#' ? 'Names that start with a number' : l}"><span>${l}</span></button>`).join('')}</div></div><div class="azp" style="height:${azHeight(F.length)}"></div></div>`;
 /* one perfume: its name, its bottle and what's in it. What people think of it stays in their own reviews, further down */
 const wornToday = id => ME && ME.logs.find(l => l.day === today() && (l.frag === id || l.frag2 === id));
@@ -232,7 +230,7 @@ V.frag = () => {
   const more = F.filter(x => x.h === f.h && x.id !== f.id).slice(0, 12), sim = similar(f, STATS, 4), len = f.n.length > 34 ? ' l3' : f.n.length > 19 || f.n.split(/\s+/).some(w => w.length > 14) ? ' l2' : '';
   const notes = f.no.length ? f.no.map((n, i) => i ? n[0].toLowerCase() : n[0]).join(', ') : f.known ? G[f.g][2] : '', on = (x, l) => `${x ? ic('check', 2) : ''}${l}`;
   return `<div class="scr frag"><div class="pg${f.img ? '' : ' bare'}">${hd(backB, shareB)}<div class="pgn"><h1 class="disp${len}">${esc(f.n)}</h1><a class="mute" ${link('house', f.h)}>${esc(h.n)}</a></div>
-  ${f.img ? `<div class="pgb">${f.img === 1 && !listed ? '' : `<img class="${f.img === 1 ? 'white' : ''}" style="background-image:url(${bottleUrl(f, 1)})" src="${esc(bottleUrl(f))}" alt="${esc(f.n)} bottle" decoding="sync" onload="this.style.background='none'">`}</div>` : ''}${notes ? `<p class="disp pgt${notes.length > 60 ? ' long' : ''}">${esc(notes)}</p>` : ''}
+  ${f.img ? `<div class="pgb"><img style="background-image:url(${bottleUrl(f, 1)})" src="${esc(bottleUrl(f))}" alt="${esc(f.n)} bottle" decoding="sync" onload="this.style.background='none'"></div>` : ''}${notes ? `<p class="disp pgt${notes.length > 60 ? ' long' : ''}">${esc(notes)}</p>` : ''}
   <div class="pgd">${worn ? `<a class="sq w" ${link('post', worn.code)}>You’re wearing this</a>` : `<button class="sq" data-act="wear" data-id="${f.id}">I’m wearing this</button>`}
   <div class="pg3"><button data-act="rate" data-id="${f.id}" aria-pressed="${!!my}">${on(my, my ? 'My rating' : 'Rate')}</button><button data-act="shelf" data-k="have" data-id="${f.id}" aria-pressed="${have}">${on(have, 'Own it')}</button><button data-act="shelf" data-k="want" data-id="${f.id}" aria-pressed="${want}">${on(want, 'Want')}</button></div></div></div>
   <h2 class="h2">Reviews</h2>${wait(revs) || revs.filter(r => r.body || r.user_id === db.uid).map(r => reviewCard(r)).join('') || empty('No written reviews yet.', `<button class="pill s w mt" data-act="rate" data-id="${f.id}">Write the first</button>`)}
@@ -300,10 +298,11 @@ function profile(u, mine) {
         : u.reviews.map(r => reviewCard({ ...r, handle: u.handle, avatar: u.avatar }, 1)).join('') || empty(mine ? 'Open any perfume and tap “Rate it”.' : 'Nothing here yet.', hint)}`;
 }
 V.you = () => { const n = use('me:followers', async () => { const n = await db.followers(db.uid); return n === null ? null : { n } }); const cv = ME.profile.cover; return `<div class="scr${cv ? ' covered' : ''}">${cv ? '' : hd(youL, youR) + upgradeCard()}${profile({ ...ME.profile, id: db.uid, logs: ME.logs, reviews: ME.reviews, shelf: ME.shelf, lists: ME.lists, followers: n && n.n }, 1)}${cv ? upgradeCard() : ''}</div>` };
-V.user = () => { if (signedIn() && A_ === ME.profile.handle.toLowerCase()) return V.you(); const u = use('user:' + A_, async () => { const p = await db.person(A_); if (p && p.logs) Object.assign(LIKES, await db.likeCounts(p.logs.map(x => 'l:' + x.id))); return p }); return `<div class="scr${u && u.cover ? ' covered' : ''}">${u && u.cover ? '' : hd(backB, shareB)}${wait(u) || (u.missing ? empty(`Nobody is called ${esc(A_)}.`, '<button class="pill s mt" data-go="search">Search</button>') : profile(u) + (isEx(u.id) ? `<p class="alt sm mute">${EXWHY}</p>` : `<p class="alt sm"><button class="lk mute" data-act="report" data-id="u:${u.id}" data-photo="${u.avatar || u.cover ? 1 : 0}">Report this profile</button></p>`))}</div>` };
+const getUser = () => use('user:' + A_, async () => { const p = await db.person(A_); if (p && p.logs) countLikes('l:', p.logs); if (p && p.id && p.followers === undefined) db.followers(p.id).then(n => { p.followers = n; draw() }); return p });
+V.user = () => { if (signedIn() && A_ === ME.profile.handle.toLowerCase()) return V.you(); const u = getUser(); return `<div class="scr${u && u.cover ? ' covered' : ''}">${u && u.cover ? '' : hd(backB, shareB)}${wait(u) || (u.missing ? empty(`Nobody is called ${esc(A_)}.`, '<button class="pill s mt" data-go="search">Search</button>') : profile(u) + (isEx(u.id) ? `<p class="alt sm mute">${EXWHY}</p>` : `<p class="alt sm"><button class="lk mute" data-act="report" data-id="u:${u.id}" data-photo="${u.avatar || u.cover ? 1 : 0}">Report this profile</button></p>`))}</div>` };
 
 const myLog = code => ME && ME.logs.find(l => l.code === code);
-const getPost = () => myLog(A_) || use('post:' + A_, () => db.post(A_).then(async p => { if (p && p.id) Object.assign(LIKES, await db.likeCounts(['l:' + p.id])); return p }));
+const getPost = () => myLog(A_) || use('post:' + A_, () => withLikes(db.post(A_)));
 const gone = back => `<div class="scr">${hd(back)}${empty('This post was deleted, or it’s private.', '<button class="pill s mt" data-go="home">Go to ffins</button>')}</div>`;
 const joinCard = () => signedIn() ? '' : `<div class="empty"><p class="m0"><b>ffins</b> is a free app for logging, rating and sharing perfume.</p><button class="pill s mt" data-go="signup">Create free account</button></div>`;
 V.post = () => { const l = getPost(), w = wait(l); if (w) return `<div class="scr">${hd(backB)}${w}</div>`; if (!l.missing && !fr(l.frag) && !listed) return `<div class="scr">${hd(backB)}${wait()}</div>`; if (l.missing || !fr(l.frag)) return gone(backB);
@@ -384,7 +383,7 @@ const SHEETS = {
 };
 /* what a share picture needs: its owner's colours, and each perfume's bottle */
 const cardLook = u => { const k = lk(u), t = { bg: '#F1F0EE', panel: '#E5E3DF', ink: '#161616', mute: '#66635F', ...THEMES[k.theme] }; t.tile = t.tile || t.panel; t.acc = ACCENTS[k.accent][k.theme === 'night' ? 2 : 1]; return t };
-const cardItem = async f => { const [bg, fg] = TONE[f.g] || TONE.msk, o = { n: f.n, house: H[f.h].n, bg, fg }; if (f.img) { const im = new Image(); if (f.img !== 1) im.crossOrigin = 'anonymous'; im.src = bottleUrl(f); try { await im.decode(); o.img = im; o.cut = f.img !== 1 } catch { } } return o };
+const cardItem = async f => { const o = { n: f.n, house: H[f.h].n }; if (f.img) { const im = new Image(); im.crossOrigin = 'anonymous'; im.src = bottleUrl(f); try { await im.decode(); o.img = im } catch { } } return o };
 const loadPic = u => new Promise((y, n) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => y(im); im.onerror = n; im.src = u + (u.startsWith('http') ? (u.includes('?') ? '&' : '?') + 'c=1' : '') });
 
 /* sharing: pictures you swipe through, one button. tmp: {id} a post, {month} a month, {list} a list; at: the picture you're on */
@@ -448,7 +447,7 @@ function draw(top) {
   const a = document.activeElement, fk = a && a.dataset && a.dataset.in, pos = fk && a.type !== 'date' ? a.selectionStart : null;
   const sc = app.querySelector('.scr'), y = sc && !top ? sc.scrollTop : 0, so = app.querySelector('.sheet'), sy = so && lastSheet === sheet ? so.scrollTop : 0, ry = [...app.querySelectorAll('.rail')].map(r => r.scrollLeft);
   let h, full = false;
-  if (!ready && !['login', 'signup', 'forgot', 'privacy'].includes(V_)) h = `<div class="scr full boot"><span class="wm">ffins</span></div>`, full = true;
+  if (!(ready && (stocked || V_ === 'home' && !db.uid)) && !['login', 'signup', 'forgot', 'privacy'].includes(V_)) h = `<div class="scr full boot"><span class="wm">ffins</span></div>`, full = true;
   else if (db.uid && ME && !ME.profile && !['reset', 'privacy'].includes(V_)) h = username(), full = true;
   else if (db.uid && !ME && ready && V_ !== 'reset') h = `<div class="scr full narrow">${hd('<span class="wm">ffins</span>')}${wait({ err: 1 })}</div>`, full = true;
   else { if (NEEDS.includes(V_) && !signedIn()) { V_ = 'login'; history.replaceState({ d: depth }, '', '/login') } if (['login', 'signup'].includes(V_) && signedIn()) { V_ = 'home'; history.replaceState({ d: depth }, '', '/') }
@@ -462,7 +461,7 @@ function draw(top) {
   app.className = (full ? 'v-full' : '') + (inDemo ? ' indemo' : ''); 
   const picking = [...app.querySelectorAll('input[type=file]')];   // someone may be choosing a photo right now: keep their button, or the photo is lost
   app.innerHTML = h; picking.forEach(i => { const n = app.querySelector(`input[type=file][data-in="${i.dataset.in}"]`); if (n) { i.value = ''; n.replaceWith(i) } }); dress();
-  const s2 = app.querySelector('.scr'); if (s2) V_ === 'az' && ready && listed ? mountAz(s2, sorted(F), azAt, AZ) : s2.scrollTop = y; const s3 = app.querySelector('.sheet'); if (s3) s3.scrollTop = sy;
+  const s2 = app.querySelector('.scr'); if (s2) V_ === 'az' && stocked ? mountAz(s2, sorted(F), azAt, AZ) : s2.scrollTop = y; const s3 = app.querySelector('.sheet'); if (s3) s3.scrollTop = sy;
   if (!top) app.querySelectorAll('.rail').forEach((r, i) => { if (ry[i]) r.scrollLeft = ry[i] });
   if (fk && !top) { const el = app.querySelector(`[data-in="${fk}"]`); if (el && el.type !== 'date') { el.focus({ preventScroll: true }); try { el.setSelectionRange(pos, pos) } catch { } } }
   else if (sheet && sheet !== lastSheet && s3) { s3.tabIndex = -1; s3.focus({ preventScroll: true }) }
@@ -489,7 +488,7 @@ const FORMS = {
   async newpass() { if ((form.newpass || '').length < 8) return 'Your password needs 8 characters or more.'; const r = await db.setPassword(form.newpass); if (r.error) return r.error; form.newpass = ''; toast('Password saved.') },
   async comment() { if (gate()) return; const b = val('com'); if (!b) return; const l = getPost(), r = await db.comment(l.id, b); if (r.error) { toast(r.error); return } form.com = ''; refresh('com:' + l.id); if (l.comments) l.comments = [{ count: (l.comments[0] ? l.comments[0].count : 0) + 1 }] },
   async add() { const n = val('fn'), h = val('fh'); if (!n || !h) return 'Type the name and the brand.'; const ex = F.find(f => norm(f.n) === norm(n) && houseId(H[f.h].n) === houseId(h)); let f = ex;
-    if (!f) { const known = Object.values(H).find(x => norm(x.n) === norm(h)), r = await db.addFrag(n, known ? known.n : h, tmp.fam); if (r.error === 'taken') { await loadUserFrags(); f = F.find(x => norm(x.n) === norm(n)) } else if (r.error) return r.error; else f = addUserFrag(r.data) }
+    if (!f) { const known = Object.values(H).find(x => norm(x.n) === norm(h)), r = await db.addFrag(n, known ? known.n : h, tmp.fam); if (r.error === 'taken') { await addNews(db); f = F.find(x => norm(x.n) === norm(n)) } else if (r.error) return r.error; else f = addRow([r.data.id, r.data.name, r.data.house, r.data.family, [], '', '', 0, 1]) }
     if (!f) return 'That one is already here. Try searching again.'; if (tmp.back) { const b = tmp.back; form = {}; if (b.lay) { b.f2 = f.id; b.lay = 0 } else b.f = f.id; b.q = ''; tmp = b; sheet = 'log' } else { go('frag', f.id); toast(ex ? 'We already have that one.' : 'Added. Be the first to rate it.') } },
   async claim() { if (!val('cn') || !mailOK(val('ce'))) return 'Type your name and your work email.'; const r = await db.claim(tmp.h, `${val('cn')} <${val('ce')}>`.slice(0, 300)); if (r.error) return r.error; tmp.done = 1 },
 };
@@ -598,10 +597,6 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) sheet === 'w
 
 /* ---------- start ---------- */
 const loadStats = async () => { const s = await db.stats(); if (s) { STATS = Object.fromEntries(s.map(x => [x.frag, x])); draw() } };
-const loadUserFrags = async () => { (await db.userFrags() || []).forEach(addUserFrag) };
-/* the full list lives in the database. A copy stays on the device, so it opens at once, and a fresh one replaces it every time the app opens */
-const loadCatalog = async () => { let c = null; try { c = JSON.parse(localStorage.getItem('ffins-cat') || 'null') } catch { } if (c) addRows(c.rows);
-  const get = async () => { const rows = await db.catalog(); if (!rows || !rows.length) return; addRows(rows); try { localStorage.setItem('ffins-cat', JSON.stringify({ at: Date.now(), rows })) } catch { } }; if (c) get().then(() => draw()); else await get() };
 async function loadMe() { if (!db.uid) { ME = null; return } ME = await db.mine(); if (ME) Object.assign(LIKES, await db.likeCounts([...ME.logs.map(l => 'l:' + l.id), ...ME.lists.map(l => 't:' + l.id)])) }
 /* confirmed by email link: use the username they already chose */
 async function autoName() { if (!ME || ME.profile) return; const h = await db.wantedHandle(); if (h && await db.handleFree(h)) { const r = await db.saveProfile(h); if (!r.error) await loadMe() } }
@@ -611,9 +606,14 @@ async function bringOld() { let o; try { o = JSON.parse(localStorage.getItem('ff
   for (const d of o.diary || []) if (fr(d.f)) jobs.push(db.saveLog({ day: d.d, frag: d.f, frag2: d.f2 && fr(d.f2) ? d.f2 : null, rating: d.r || 0, compliments: d.k || 0, occasion: d.o || null, note: d.t || null, visibility: d.v === 'me' ? 'me' : 'all' }));
   if (jobs.length) { await Promise.all(jobs); await loadMe() } }
 async function boot() {
+  if (inDemo) db = { ...(await loaded.then(() => import('./demo.js'))).demoDb, bottleUrl: liveDb.bottleUrl };
   [V_, A_] = route(location.pathname); const recovering = location.hash.includes('type=recovery'); history.replaceState({ d: 0 }, '', location.pathname + location.search + location.hash); draw(true);
   db.onAuth(ev => { if (ev === 'PASSWORD_RECOVERY') { history.replaceState({ d: 0 }, '', '/reset'); show('reset', null) } if (ev === 'SIGNED_OUT' && ME) { ME = null; CACHE = {}; draw(true) } });
-  await db.session(); const extra = Promise.all([loadCatalog().then(loadUserFrags), loadStats()]).then(() => { listed = true; if (ready) draw() }); if (db.uid) await Promise.all([loadMe(), extra]);
+  await db.session(); loadStats();
+  /* the list ships with the site, so it's here early. Anything newer follows, and only then can we say a perfume doesn't exist */
+  loaded.then(() => { stocked = true; if (ready) draw(); return addNews(db) }).then(n => { listed = true; if (ready && (n || V_ !== 'az')) draw() });
+  const ask = { post: getPost, guess: getPost, list: getList, user: getUser }[V_]; if (ask) ask();   // a shared link: fetch what it's about straight away
+  if (db.uid) await loadMe();
   if (db.anon && ME && !ME.profile) { await db.signOut(); db.use(null); ME = null }
   if (signedIn()) localStorage.removeItem('ffins-1'); else await autoName();
   ready = true; if (recovering) { V_ = 'reset' } draw(true);

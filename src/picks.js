@@ -2,7 +2,7 @@
 //   1. what a perfume smells like (its notes), which works from the first day
 //   2. what people who love the same perfumes also love, which grows as people join
 // Every pick carries a plain reason, so nobody has to trust a black box.
-import { F, G, H, fr } from './catalog.js';
+import { F, G, fr } from './catalog.js';
 
 const SAME = { incense: 'frankincense', cedarwood: 'cedar', 'vanilla bean': 'vanilla' };
 const key = n => SAME[n.toLowerCase()] || n.toLowerCase();

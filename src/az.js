@@ -4,7 +4,7 @@ const ROW = 72;
 const cl = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, p) => a + (b - a) * p;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^[^a-z0-9]+/i, '');
-export const letterOf = f => { const c = plain(f.n)[0]; return c && /[a-z]/i.test(c) ? c.toUpperCase() : '#' };
+const letterOf = f => { const c = plain(f.n)[0]; return c && /[a-z]/i.test(c) ? c.toUpperCase() : '#' };
 export const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'];
 const order = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 let made = [], from = -1;
@@ -27,7 +27,7 @@ export function mountAz(sc, xs, at, o) {
     const a = document.createElement('a'), t = document.createElement('span'), f = xs[i]; o.row(a, f); a.className = 'azr'; t.className = 'azt'; t.textContent = f.n;
     const h = document.createElement('span'); h.className = 'azh'; h.textContent = o.house(f); a.append(t, h); box.append(a); const e = { a, t, h, f, w: 0 }; nodes.set(i, e); return e;
   }
-  function photo(e) { if (!e.f.img || e.b) return; const b = new Image(); b.className = 'azb' + (e.f.img === 1 ? ' white' : ''); b.alt = ''; b.decoding = 'async'; b.onload = () => { b.classList.add('in'); b.onload = null; const l = new Image(); l.onload = () => { b.src = l.src }; l.src = o.src(e.f) }; b.onerror = () => b.remove(); b.src = o.src(e.f, 1);   // the small picture first, then the sharp one
+  function photo(e) { if (!e.f.img || e.b) return; const b = new Image(); b.className = 'azb'; b.alt = ''; b.decoding = 'async'; b.onload = () => { b.classList.add('in'); b.onload = null; const l = new Image(); l.onload = () => { b.src = l.src }; l.src = o.src(e.f) }; b.onerror = () => b.remove(); b.src = o.src(e.f, 1);   // the small picture first, then the sharp one
     e.b = b; e.a.append(b) }
   function lay() {
     raf = 0; if (!sc.isConnected || !n) return;

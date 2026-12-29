@@ -1,18 +1,16 @@
 // Demo version: the whole app with made-up people, opened at /demo.
 // Nothing here touches the real database. Changes last until the tab is closed.
+// It picks from the catalogue as it loads, so import it only once the catalogue is in.
 import { F, fr } from './catalog.js';
 import { seed } from './share.js';
-
-const KEY = 'ffins-demo-4', store = sessionStorage;
-if (location.pathname === '/demo' || new URLSearchParams(location.search).has('demo')) { if (!store.getItem(KEY)) store.setItem(KEY, '{}'); if (location.pathname === '/demo') history.replaceState(null, '', '/'); }
-export const inDemo = !!store.getItem(KEY);
-export const leaveDemo = () => { store.removeItem(KEY); location.href = '/' };
+import { KEY, store, inDemo, leaveDemo } from './mode.js';
 
 const ago = (d, h = 0) => new Date(Date.now() - d * 864e5 - h * 36e5), pad = n => String(n).padStart(2, '0');
 const day = d => { const x = ago(d); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}` };
 const MFK = 'maison-francis-kurkdjian-', LO = 'lattafa-oud-for-glory-bade-e-al-oud', FIRE = 'maison-margiela-replica-by-the-fireplace', JAZZ = 'maison-margiela-replica-jazz-club', CLUB = 'armaf-club-de-nuit-intense-man', ANGEL = 'kilian-angels-share', VAN28 = 'kayali-vanilla-28', HAC = 'nishane-hacivat', LAY = 'parfums-de-marly-layton', DEL = 'parfums-de-marly-delina', KAL = 'arabian-oud-kalemat', KHAM = 'lattafa-khamrah', ACQUA = 'giorgio-armani-acqua-di-gio', PHILO = 'diptyque-philosykos', TERRE = 'hermes-terre-d-hermes', NIL = 'hermes-un-jardin-sur-le-nil', SALT = 'jo-malone-london-wood-sage-sea-salt', GRAND = MFK + 'grand-soir', SATIN = MFK + 'oud-satin-mood', AGOLD = 'al-haramain-amber-oud-gold-edition', HAWAS = 'rasasi-hawas-for-him', NAX = 'xerjoff-naxos', YARA = 'lattafa-yara', SAUV = 'dior-sauvage', MIEL = 'yves-saint-laurent-libre', SON = 'diptyque-do-son', ROSES = 'jo-malone-london-red-roses', BR = MFK + 'baccarat-rouge-', LOVE = 'tahari-satin-love', STEM = 'phlur-cherry-stem';
 // a big collection, picked from the catalogue by kind of smell
-const shelfful = (first, kinds, n) => [...new Set([...first, ...F.filter(f => kinds.includes(f.g)).map(f => f.id), ...F.map(f => f.id)])].slice(0, n);
+const known = F.filter(f => f.core);
+const shelfful = (first, kinds, n) => [...new Set([...first, ...known.filter(f => kinds.includes(f.g)).map(f => f.id), ...known.map(f => f.id)])].slice(0, n);
 
 // name: [joined days ago, owns, wants]
 const PEOPLE = {
@@ -218,7 +216,7 @@ export const demoDb = {
   addFrag(name, house, family) { const f = { id: id(), name, house, family: family || null }; S.frags.push(f); save(); return ok({ data: f }) },
   comment(log_id, body) { S.comments.push({ id: id(), log_id, body, user_id: ME, created_at: now() }); return ok(save()) }, deleteComment: i => { S.comments = S.comments.filter(c => c.id !== i); return ok(save()) },
   report: () => ok({}), openReports: () => ok([]), settle: () => ok({}), claim: () => ok({}),
-  userFrags: () => ok(S.frags),
+  news: () => ok(S.frags.map(f => [f.id, f.name, f.house, f.family, [], '', '', 0, 1])),
   stats: () => ok([...new Set(S.reviews.map(r => r.frag))].map(frag => { const rs = S.reviews.filter(r => r.frag === frag && r.stars > 0), b = rs.filter(r => r.fbw); return { frag, n: rs.length, avg: rs.length ? Math.round(rs.reduce((a, r) => a + +r.stars, 0) / rs.length * 10) / 10 : 0, longevity: top(rs, 'longevity'), projection: top(rs, 'projection'), fbw_n: b.length, fbw_yes: b.filter(r => r.fbw === 'Yes').length } }).filter(x => x.n)),
   likeCounts: items => ok(Object.fromEntries(items.map(i => [i, S.likes.filter(x => x[1] === i).length + ((POSTS[i.split('demo-log-')[1]] || [])[9] || 0) + ((LISTS[i.split('demo-list-')[1]] || [])[4] || 0)]))),
   feed: (ids, n) => ok(S.logs.filter(l => l.visibility === 'all' && !l.again && (!ids || ids.includes(l.user_id))).sort(newest).slice(0, n).map(post)),

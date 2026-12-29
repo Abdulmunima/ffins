@@ -144,7 +144,8 @@ export const db = {
   // public reads
   catalog: () => rd(sb.rpc('catalog')),
   bottleUrl: (p, little) => `${URL_}/storage/v1/object/public/bottles/${little ? p.replace('.png', '-s.png') : p}`,
-  userFrags: () => rd(sb.from('fragrances').select('id,name,house,family').not('created_by', 'is', null).order('created_at').limit(1000)),
+  // perfumes people just added, and any changed since the list that ships with the site was made
+  async news(since) { let q = sb.from('fragrances').select('id,name,house,family,notes,img,strength,status'); q = since ? q.or(`status.eq.new,updated_at.gt."${since}"`) : q.eq('status', 'new'); const r = await rd(q.order('created_at').limit(1000)); return r && r.map(x => [x.id, x.name, x.house, x.family, x.notes, x.img, x.strength, 0, x.status === 'new' ? 1 : 0]); },
   stats: () => rd(sb.from('frag_stats').select('*').limit(1000)),
   likeCounts: async items => { if (!items.length) return {}; const r = await rd(sb.from('like_counts').select('*').in('item', items)); return Object.fromEntries((r || []).map(x => [x.item, x.n])); },
   feed: (ids, n) => { if (ids && !ids.length) return Promise.resolve([]); let q = sb.from('logs').select(POST).eq('visibility', 'all'); if (ids) q = q.in('user_id', ids); return rd(q.order('created_at', { ascending: false }).limit(n)); },
@@ -153,15 +154,11 @@ export const db = {
   async post(code) { const r = await rd(sb.from('logs').select(POST).eq('code', code)); return r && (r[0] || { missing: 1 }); },
   comments: id => rd(sb.from('comments').select('*,profiles(handle,avatar)').eq('log_id', id).order('created_at').limit(200)),
   people: q => { let s = sb.from('profiles').select('id,handle,avatar'); if (q) s = s.ilike('handle', '%' + q.replace(/[^a-z0-9._]/g, '').replace(/_/g, '\\_') + '%'); return rd(s.order('created_at', { ascending: false }).limit(20)); },
+  // one request for the whole profile. Followers are counted separately, once we know who it is
   async person(h) {
-    const p = await rd(sb.from('profiles').select('id,handle,created_at,bio,top,avatar,cover,look').eq('handle', h)); if (!p) return null; if (!p[0]) return { missing: 1 };
-    const id = p[0].id, all = await Promise.all([
-      rd(sb.from('logs').select(POST).eq('user_id', id).eq('visibility', 'all').order('day', { ascending: false }).limit(60)),
-      rd(sb.from('reviews').select('*').eq('user_id', id).order('updated_at', { ascending: false }).limit(60)),
-      rd(sb.from('shelf').select('frag,kind').eq('user_id', id)), db.followers(id),
-      rd(sb.from('lists').select(LIST).eq('user_id', id).eq('visibility', 'all').order('updated_at', { ascending: false }).limit(60)),
-    ]);
-    return all.includes(null) ? null : { ...p[0], logs: all[0], reviews: all[1], shelf: all[2], followers: all[3], lists: all[4] };
+    let q = sb.from('profiles').select(`id,handle,created_at,bio,top,avatar,cover,look,logs(${POST}),reviews(*),shelf(frag,kind),lists(${LIST})`).eq('handle', h).eq('logs.visibility', 'all').eq('lists.visibility', 'all');
+    for (const [t, by] of [['logs', 'day'], ['reviews', 'updated_at'], ['lists', 'updated_at']]) q = q.order(by, { referencedTable: t, ascending: false }).limit(60, { referencedTable: t });
+    const p = await rd(q); return p && (p[0] || { missing: 1 });
   },
   async followers(id) { const r = await sb.from('follows').select('*', { count: 'exact', head: true }).eq('kind', 'user').eq('target', id); return r.error ? null : r.count || 0; },
   guess: (log_id, pick) => w(sb.from('guesses').insert({ log_id, pick, correct: false, user_id: db.uid })),
