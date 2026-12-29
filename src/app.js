@@ -196,7 +196,7 @@ const upgradeCard = () => db.anon ? `<div class="warn"><b>Don’t lose your diar
 
 const hay = f => f.hay || (f.hay = norm(f.n + ' ' + H[f.h].n + ' ' + f.no.map(n => n[0]).join(' ')));
 /* best match first: the name starts with what you typed, then names that contain it, then popular ones, then ones with a photo */
-const match = (q, fam) => { const l = norm(q).trim(), ws = l.split(/\s+/).filter(Boolean), rank = f => { const n = norm(f.n); return (l ? (n === l) * 8 + n.startsWith(l) * 4 + ws.every(w => norm(f.n + ' ' + H[f.h].n).includes(w)) * 2 : 0) + !!f.core + Math.min(((STATS[f.id] || {}).n || 0) / 10, 3) + !!f.img * .5 };
+const match = (q, fam) => { const l = norm(q).trim(), ws = l.split(/\s+/).filter(Boolean), rank = f => { const n = norm(f.n); return (l ? (n === l) * 8 + n.startsWith(l) * 4 + ws.every(w => norm(f.n + ' ' + H[f.h].n).includes(w)) * 2 : 0) + !!f.core + Math.min(((STATS[f.id] || {}).n || 0) / 10, 3) + !!f.img * 1.5 };
   return F.filter(f => (!fam || f.g === fam && f.known !== false || f.no.some(n => n[1] === fam)) && ws.every(w => hay(f).includes(w))).map(f => [f, rank(f)]).sort((a, b) => b[1] - a[1]).map(x => x[0]) };
 let perHouse = {}, perN = 0; const inHouse = id => { if (perN !== F.length) { perN = F.length; perHouse = {}; for (const f of F) perHouse[f.h] = (perHouse[f.h] || 0) + 1 } return perHouse[id] || 0 };
 const missing = q => `<div class="empty"><p class="m0">${q ? `Not what you’re looking for? Add “${esc(q)}”` : 'Something missing? Add it'} so everyone can rate it.</p><button class="pill s w mt" data-act="addfrag">Add a perfume</button></div>`;
@@ -225,7 +225,7 @@ V.frag = () => {
   <h2 class="h2">Reviews</h2>${wait(revs) || revs.filter(r => r.body || r.user_id === db.uid).map(r => reviewCard(r)).join('') || empty('No written reviews yet.', `<button class="pill s w mt" data-act="rate" data-id="${f.id}">Write the first</button>`)}
   ${Array.isArray(inl) && inl.length ? `<h2 class="h2">On these lists</h2><div class="rail lists">${inl.map(l => lcard(l, null, 1)).join('')}</div>` : ''}${sim.length ? `<h2 class="h2">Smells similar</h2><div class="list">${sim.map(p => pickRow(p)).join('')}</div>` : ''}${more.length ? `<h2 class="h2">More from ${esc(h.n)}</h2><div class="rail">${more.map(tile).join('')}</div>` : ''}${f.user ? `<p class="alt sm mute">Added by the community. <button class="lk" data-act="report" data-id="f:${f.id}">Report a mistake</button></p>` : ''}</div>` };
 
-V.house = () => { const h = H[A_]; if (!h) return `<div class="scr">${hd(backB)}${listed ? empty('We don’t have that brand yet.') : wait()}</div>`; const fs = F.filter(f => f.h === h.id);
+V.house = () => { const h = H[A_]; if (!h) return `<div class="scr">${hd(backB)}${listed ? empty('We don’t have that brand yet.') : wait()}</div>`; const seen = f => !!f.img * 2 + !!f.core + Math.min((STATS[f.id] || {}).n || 0, 9), fs = F.filter(f => f.h === h.id).sort((a, b) => seen(b) - seen(a));
   return `<div class="scr">${hd(backB, shareB)}<h1 class="h1 big">${esc(h.n)}</h1><p class="serif lede">${h.city ? h.city + '. ' : ''}${esc(h.st)}</p><div class="list">${fs.map(frow).join('')}</div>
   <div class="empty"><p class="m0">Do you work at ${esc(h.n)}? You can ask to run this page.</p><button class="pill s w mt" data-act="claim" data-id="${h.id}">Claim this page</button></div></div>` };
 
