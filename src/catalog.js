@@ -251,7 +251,12 @@ for(const line of RAW.trim().split('\n')){
   const [id, n, g, notes, bl] = line.split('|'); const h = houseId(house);
   if(!F.some(f => f.h === h)) H[h].g = g;
   addFrag({id: id || slug(house + ' ' + n).slice(0, 40), n, h, g, img: id ? 1 : 0, bl: bl || '',
-    no: (notes || '').split(',').filter(Boolean).map(x => { const i = x.lastIndexOf(' '); return [x.slice(0, i), x.slice(i + 1)] })});
+    core: 1, no: (notes || '').split(',').filter(Boolean).map(x => { const i = x.lastIndexOf(' '); return [x.slice(0, i), x.slice(i + 1)] })});
 }
 /* a scent somebody added because it was missing */
 export const addUserFrag = r => addFrag({id: r.id, n: r.name, h: addHouse(r.house), g: G[r.family] ? r.family : 'msk', known: !!G[r.family], img: 0, bl: '', no: [], user: 1});
+
+/* rows from the database: [id, name, house, main smell, notes, photo, strength] */
+export function addRows(rows){ for(const [id, n, house, g, no, img, st] of rows){ const f = BY.get(id), known = !!G[g];
+  if(f){ if(!f.core){ f.n = n; f.h = addHouse(house); f.user = 0 } if(img) f.img = img; if(!f.no.length && no.length) f.no = no; if(!f.core && known){ f.g = g; f.known = true } f.st = st; f.hay = 0; continue }
+  const isNew = !H[houseId(house)], h = addHouse(house); if(isNew && known) H[h].g = g; addFrag({id, n, h, g: known ? g : 'msk', known, img: img || 0, bl: '', no: no || [], st}) } }

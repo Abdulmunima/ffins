@@ -1,13 +1,13 @@
 import { db as liveDb } from './db.js';
 import { demoDb, inDemo, leaveDemo } from './demo.js';
 import { addExamples, isExample } from './examples.js';
-import { G, H, F, fr, addUserFrag, houseId } from './catalog.js';
+import { G, H, F, fr, addUserFrag, addRows, houseId } from './catalog.js';
 import { picksFor, loved, similar } from './picks.js';
 import { seed, stars, FONTS, makeCard, listCard, clues } from './share.js';
 import { openPhoto, place, move, zoom, finish } from './photo.js';
 import './style.css';
 
-const db = inDemo ? demoDb : addExamples(liveDb);   // /demo runs the same app on made-up people
+const db = inDemo ? { ...demoDb, catalog: liveDb.catalog, bottleUrl: liveDb.bottleUrl } : addExamples(liveDb);   // /demo runs the same app on made-up people
 
 /* ---------- state ---------- */
 const app = document.getElementById('app');
@@ -44,9 +44,10 @@ async function withLikes(p) { const v = await p; if (Array.isArray(v)) Object.as
 /* a perfume is its bottle photo, or its name on one soft colour when we have no photo */
 const TONE = { cit: ['#EFE5B8', '#54460D'], flo: ['#DED5E6', '#43305B'], grn: ['#D3DFCD', '#2F4A2C'], spi: ['#EFCBB8', '#6E2410'], aq: ['#CBDDE4', '#1E4556'], smk: ['#D8D7D2', '#33393B'], fru: ['#EFCCC7', '#6B2530'], ros: ['#F0D1D7', '#74203A'], wfl: ['#F1E4D4', '#5E4428'], msk: ['#E6DACE', '#54402F'], dry: ['#DCDFC8', '#3F4A26'], ear: ['#D6D4BE', '#3F3D22'], van: ['#F0DFC2', '#64400F'], cof: ['#D9C5B4', '#4A2C1A'], tob: ['#DECAA7', '#4F3710'], lea: ['#DDC1AA', '#57290F'], booz: ['#EFCCA0', '#66300E'], oud: ['#D5C5D0', '#47203F'], saf: ['#F2D1A0', '#6B350A'], hon: ['#F3DDA6', '#5F410A'], dat: ['#E6CDB8', '#5B2C17'] };
 const tone = f => { const [b, k] = TONE[f.g] || TONE.msk; return `background:${b};color:${k}` };
-const bottle = f => `background-image:url(/img/b/${f.id}.jpg)`;
-const pic = (f, cls = '', o = {}) => f.img ? `<span class="pic bt ${cls}" style="${bottle(f)}"></span>` : `<span class="pic ty ${cls}" style="${tone(f)}">${o.h1 ? `<h1 class="nm">${esc(f.n)}</h1>` : `<span${f.n.length > 16 || f.n.split(/\s+/).some(w => w.length > 9) ? ' class="long"' : ''}>${esc(f.n)}</span>`}</span>`;
-const mark = f => f.img ? `<span class="mark bt" style="${bottle(f)}"></span>` : `<span class="mark ty" style="${tone(f)}" aria-hidden="true">${esc([...f.n.replace(/^((the|le|la|un|une)\s+|l[’'])/i, '') || f.n][0].toUpperCase())}</span>`;
+const bottleUrl = (f, little) => f.img === 1 ? `/img/b/${f.id}.jpg` : db.bottleUrl(f.img, little);
+const bottle = (f, little) => `background-image:url(${bottleUrl(f, little)})`, bt = f => f.img === 1 ? 'bt' : 'bt cut';
+const pic = (f, cls = '', o = {}) => f.img ? `<span class="pic ${bt(f)} ${cls}" style="${bottle(f)}"></span>` : `<span class="pic ty ${cls}" style="${tone(f)}">${o.h1 ? `<h1 class="nm">${esc(f.n)}</h1>` : `<span${f.n.length > 16 || f.n.split(/\s+/).some(w => w.length > 9) ? ' class="long"' : ''}>${esc(f.n)}</span>`}</span>`;
+const mark = (f, big) => f.img ? `<span class="mark ${bt(f)}" style="${bottle(f, !big)}"></span>` : `<span class="mark ty" style="${tone(f)}" aria-hidden="true">${esc([...f.n.replace(/^((the|le|la|un|une)\s+|l[’'])/i, '') || f.n][0].toUpperCase())}</span>`;
 const FAMS = Object.keys(G);
 /* photos people add. Ones already loaded show at once when the screen redraws */
 const LOADED = new Set();
@@ -61,7 +62,7 @@ const AVS = ['#6B4327', '#54705A', '#7A3B4A', '#3F5A73', '#7B5A1E', '#5C4A78', '
 const av = (p, lg) => { const { handle: h, avatar: a } = typeof p === 'string' ? { handle: p } : p; return `<span class="av${lg ? ' lg' : ''}" style="background:${AVS[Math.floor(seed(h)() * AVS.length)]}">${a ? img(db.photoUrl(a), '') : esc(h[0].toUpperCase())}</span>` };
 
 /* ---------- addresses ---------- */
-const PATHS = { home: '/', search: '/search', you: '/you', login: '/login', signup: '/signup', forgot: '/forgot', reset: '/reset', settings: '/settings', privacy: '/privacy', welcome: '/welcome', picks: '/picks', reports: '/reports', lists: '/lists' };
+const PATHS = { home: '/', search: '/search', you: '/you', login: '/login', signup: '/signup', forgot: '/forgot', reset: '/reset', settings: '/settings', privacy: '/privacy', welcome: '/welcome', picks: '/picks', reports: '/reports', review: '/review', lists: '/lists' };
 const PRE = { frag: 'f', house: 'h', user: 'u', post: 'p', guess: 'g', list: 'l' };
 const pathOf = (v, a) => PATHS[v] || '/' + PRE[v] + '/' + encodeURIComponent(a);
 function route(p) {
@@ -167,7 +168,7 @@ const homePicks = () => { const ps = myPicks(18); return ps.length ? `<section c
 const username = () => `<div class="scr full narrow">${hd('<span class="wm">ffins</span>', '<button class="pill s w" data-act="signout">Log out</button>')}<h1 class="h1">Pick a username</h1><form data-form="username" novalidate>${inp('handle', 'Username', USERH)}${submit('Continue')}</form></div>`;
 
 V.welcome = () => { const n = own('have').length; return `<div class="scr full">${hd('<span class="wm">ffins</span>')}<h1 class="h1">Do you own any of these?</h1><p class="lede">Tap the ones you have. You can search for the rest later.</p>
-  <div class="pickgrid">${F.filter(f => f.img).map(f => { const on = own('have').includes(f.id); return `<button data-act="shelf" data-k="have" data-id="${f.id}" data-quiet="1" aria-pressed="${on}" class="pk${on ? ' on' : ''}">${mark(f)}<span>${esc(f.n)}</span>${on ? `<i>${ic('check', 2.6)}</i>` : ''}</button>` }).join('')}</div>
+  <div class="pickgrid">${F.filter(f => f.img && f.core).slice(0, 60).map(f => { const on = own('have').includes(f.id); return `<button data-act="shelf" data-k="have" data-id="${f.id}" data-quiet="1" aria-pressed="${on}" class="pk${on ? ' on' : ''}">${mark(f, 1)}<span>${esc(f.n)}</span>${on ? `<i>${ic('check', 2.6)}</i>` : ''}</button>` }).join('')}</div>
   <div class="stick"><button class="pill full" data-go="home"><span>${n ? `Continue with ${plural(n, 'bottle')}` : 'None of these. Continue'}</span>${ic('arrow')}</button></div></div>` };
 
 const STEPS = [['Add what you’re wearing', 'Pick a scent and give it stars.'], ['Keep a diary', 'See everything you’ve worn, owned and wanted.'], ['See what others wear', 'Read honest reviews before you buy.']];
@@ -183,8 +184,8 @@ V.home = () => {
   if (!signedIn()) return landing();
   const t = ME.logs.filter(l => l.day === today() && fr(l.frag)), steps = [['Add your first scent', ME.logs.length, 'data-act="log"'], ['Add a perfume you own', ME.shelf.some(x => x.kind === 'have'), 'data-go="search"'], ['Follow someone', ME.follows.length, 'data-act="findpeople"']], left = steps.filter(s => !s[1]).length;
   const key = 'feed:' + ui.feed + ':' + ui.n, feed = use(key, () => withLikes(db.feed(ui.feed === 'all' ? null : ME.follows, ui.n)));
-  const rep = ME.admin ? use('reports', db.openReports) : null;
-  return `<div class="scr">${hd('<span class="wm">ffins</span>', `<a class="me" ${link('you')} aria-label="Your profile">${av(ME.profile)}</a>`)}${upgradeCard()}${Array.isArray(rep) && rep.length ? `<a class="step bar1" ${link('reports')}>${ic('flag')}<span>${plural(rep.length, 'report')} to check</span>${ic('arrow')}</a>` : ''}
+  const rep = ME.admin ? use('reports', db.openReports) : null, nf = ME.admin ? use('newfrags', db.newFrags) : null;
+  return `<div class="scr">${hd('<span class="wm">ffins</span>', `<a class="me" ${link('you')} aria-label="Your profile">${av(ME.profile)}</a>`)}${upgradeCard()}${Array.isArray(rep) && rep.length ? `<a class="step bar1" ${link('reports')}>${ic('flag')}<span>${plural(rep.length, 'report')} to check</span>${ic('arrow')}</a>` : ''}${Array.isArray(nf) && nf.length ? `<a class="step bar1" ${link('review')}>${ic('flag')}<span>${plural(nf.length, 'new perfume')} to check</span>${ic('arrow')}</a>` : ''}
   <div class="today"><div class="ask"><h1 class="h1">What are you <br>wearing today?</h1><button class="addb" data-act="log" aria-label="Add what you’re wearing">${ic('plus')}</button></div>${t.length ? `<div class="list">${t.map(l => `<div class="row">${thumb(l)}<a ${link('post', l.code)}>${fname(fr(l.frag))}</a><button class="lk" data-act="sharemine" data-id="${l.id}">Share</button></div>`).join('')}</div>` : ''}</div>
   ${left ? `<div class="start"><b class="c">Get started</b>${steps.map(([n, ok, a]) => `<button class="step" ${a} ${ok ? 'disabled' : ''}><i class="${ok ? 'ok' : ''}">${ok ? ic('check', 2.4) : ''}</i><span>${n}</span>${ok ? '' : ic('arrow')}</button>`).join('')}</div>` : ''}
   <div class="tabs" role="group" aria-label="Which posts to show">${[['all', 'Everyone'], ['mine', 'Following']].map(([k, l]) => `<button data-act="feed" data-id="${k}" aria-pressed="${ui.feed === k}">${l}</button>`).join('')}</div>
@@ -192,17 +193,21 @@ V.home = () => {
   ${Array.isArray(feed) && feed.length >= ui.n ? '<button class="pill full w" data-act="morefeed"><span>Show more</span></button>' : ''}</div>` };
 const upgradeCard = () => db.anon ? `<div class="warn"><b>Don’t lose your diary</b><p class="mt0">Your account only lives in this browser. Add an email so you can log in anywhere.</p><button class="pill s" data-go="settings">Add my email</button></div>` : '';
 
-const match = (q, fam) => { const ws = norm(q).split(/\s+/).filter(Boolean); return F.filter(f => { if (fam && f.g !== fam && !f.no.some(n => n[1] === fam)) return false; if (!ws.length) return true; const s = norm(f.n + ' ' + H[f.h].n + ' ' + f.no.map(n => n[0]).join(' ')); return ws.every(w => s.includes(w)) }).sort((a, b) => { const l = norm(q.trim()); return l ? norm(b.n).startsWith(l) - norm(a.n).startsWith(l) : ((STATS[b.id] || {}).n || 0) - ((STATS[a.id] || {}).n || 0) || b.img - a.img }) };
+const hay = f => f.hay || (f.hay = norm(f.n + ' ' + H[f.h].n + ' ' + f.no.map(n => n[0]).join(' ')));
+/* best match first: the name starts with what you typed, then names that contain it, then popular ones, then ones with a photo */
+const match = (q, fam) => { const l = norm(q).trim(), ws = l.split(/\s+/).filter(Boolean), rank = f => { const n = norm(f.n); return (l ? (n === l) * 8 + n.startsWith(l) * 4 + ws.every(w => norm(f.n + ' ' + H[f.h].n).includes(w)) * 2 : 0) + !!f.core + Math.min(((STATS[f.id] || {}).n || 0) / 10, 3) + !!f.img * .5 };
+  return F.filter(f => (!fam || f.g === fam && f.known !== false || f.no.some(n => n[1] === fam)) && ws.every(w => hay(f).includes(w))).map(f => [f, rank(f)]).sort((a, b) => b[1] - a[1]).map(x => x[0]) };
+let perHouse = {}, perN = 0; const inHouse = id => { if (perN !== F.length) { perN = F.length; perHouse = {}; for (const f of F) perHouse[f.h] = (perHouse[f.h] || 0) + 1 } return perHouse[id] || 0 };
 const missing = q => `<div class="empty"><p class="m0">${q ? `Not what you’re looking for? Add “${esc(q)}”` : 'Something missing? Add it'} so everyone can rate it.</p><button class="pill s w mt" data-act="addfrag">Add a perfume</button></div>`;
 V.search = () => {
   const q = ui.q.trim(), t = ui.stab || 'f', ppl = t === 'p' ? use('people:' + q.toLowerCase(), () => db.people(q.toLowerCase().replace(/^@/, ''))) : null;
-  const list = t === 'f' ? match(q, ui.fam) : [], hs = t === 'h' ? Object.values(H).filter(h => norm(h.n).includes(norm(q)) && F.some(f => f.h === h.id)).sort((a, b) => a.n.localeCompare(b.n)) : [];
+  const list = t === 'f' ? match(q, ui.fam) : [], hs = t === 'h' ? Object.values(H).filter(h => norm(h.n).includes(norm(q)) && inHouse(h.id)).sort((a, b) => a.n.localeCompare(b.n)) : [];
   return `<div class="scr"><h1 class="h1 top">Search</h1><input class="inp" data-in="q" type="search" value="${esc(ui.q)}" placeholder="${{ f: 'Perfume, brand or smell', p: 'Username', h: 'Brand' }[t]}" aria-label="Search">
   <div class="tabs" role="group" aria-label="What to search">${[['f', 'Perfumes'], ['p', 'People'], ['h', 'Brands']].map(([k, l]) => `<button data-act="stab" data-id="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div>
   ${t === 'f' ? `<div class="rail chips" role="group" aria-label="Filter by smell"><button class="tag" data-act="fam" data-id="" aria-pressed="${!ui.fam}">All smells</button>${FAMS.map(k => `<button class="tag" data-act="fam" data-id="${k}" aria-pressed="${ui.fam === k}">${G[k][2]}</button>`).join('')}</div>
   ${list.length ? `<div class="list">${list.slice(0, ui.more).map(frow).join('')}</div>` : ''}${list.length > ui.more ? '<button class="pill full w gap" data-act="morelist"><span>Show more</span></button>' : ''}${missing(q)}`
       : t === 'p' ? `<div class="mt">${wait(ppl) || (ppl.length ? `<div class="list">${ppl.map(prow).join('')}</div>` : empty('Nobody with that username.'))}</div>`
-        : `<div class="list mt">${hs.map(h => `<a class="row two2" ${link('house', h.id)}><span><b>${esc(h.n)}</b><br><span class="mute sm">${plural(F.filter(f => f.h === h.id).length, 'perfume')}${h.city ? ' · ' + h.city : ''}</span></span>${ic('arrow')}</a>`).join('') || '<p>No brand with that name.</p>'}</div>`}</div>` };
+        : `<div class="list mt">${hs.map(h => `<a class="row two2" ${link('house', h.id)}><span><b>${esc(h.n)}</b><br><span class="mute sm">${plural(inHouse(h.id), 'perfume')}${h.city ? ' · ' + h.city : ''}</span></span>${ic('arrow')}</a>`).join('') || '<p>No brand with that name.</p>'}</div>`}</div>` };
 
 V.frag = () => {
   const f = fr(A_); if (!f) return `<div class="scr">${hd(backB)}${listed ? empty('We don’t have that perfume yet.', '<button class="pill s mt" data-act="addfrag">Add it</button>') : wait()}</div>`;
@@ -291,7 +296,7 @@ V.post = () => { const l = getPost(), w = wait(l); if (w) return `<div class="sc
   return `<div class="scr">${postCard(l, 1)}${joinCard()}<h2 class="h2">Comments</h2>${wait(cs) || cs.map(c => `<div class="com"><a ${link('user', c.profiles.handle)}>${av(c.profiles)}</a><div><a ${link('user', c.profiles.handle)}><b>${esc(c.profiles.handle)}</b></a>${ex(c.id)}<p>${esc(c.body)}</p></div>${c.user_id === db.uid || l.user_id === db.uid ? `<button class="ib" data-act="delcom" data-id="${c.id}" aria-label="Delete comment">${ic('x')}</button>` : isEx(c.id) ? '' : `<button class="ib" data-act="report" data-id="c:${c.id}" aria-label="Report comment">${ic('more', 3)}</button>`}</div>`).join('') || '<p class="mute">No comments yet.</p>'}
   ${isEx(l.id) ? '<p class="mute">You can’t comment on an example. Try it on a real post.</p></div>' : `<form data-form="comment" class="cform"><input class="inp" data-in="com" maxlength="300" value="${esc(form.com || '')}" placeholder="Say something nice" aria-label="Write a comment"><button class="pill" type="submit" ${form.busy ? 'disabled' : ''}>Send</button></form></div>`}` };
 V.guess = () => { const l = getPost(), w = wait(l); if (w) return `<div class="scr full narrow">${hd('<button class="wm" data-go="home">ffins</button>')}${w}</div>`; const f = l.frag && fr(l.frag); if (!l.missing && !f && !listed) return `<div class="scr full narrow">${wait()}</div>`; if (l.missing || !f) return gone('<button class="wm" data-go="home">ffins</button>');
-  const r = seed(l.code), same = F.filter(x => x.id !== f.id && !x.user), others = []; while (others.length < 3) { const x = same[Math.floor(r() * same.length)]; if (!others.includes(x)) others.push(x) }
+  const r = seed(l.code), same = F.filter(x => x.id !== f.id && x.core), others = []; while (others.length < 3) { const x = same[Math.floor(r() * same.length)]; if (!others.includes(x)) others.push(x) }
   const opts = [f, ...others].sort((a, b) => seed(a.id + l.code)() - seed(b.id + l.code)()), g = form.pick, st = CACHE['gs:' + l.id];
   return `<div class="scr full narrow">${hd('<button class="wm" data-go="home">ffins</button>')}<h1 class="h1 big">${g ? g === f.id ? 'You got it!' : 'Not quite.' : `Guess what ${esc(handleOf(l))} is wearing`}</h1>${g ? `<p class="lede">It’s ${esc(f.n)} by ${esc(H[f.h].n)}.${st && st.n ? ` ${st.right} of ${plural(st.n, 'person', 'people')} got it right.` : ''}</p>` : `<p class="lede">Your clues: ${clues(f).map(c => `<span class="tag">${esc(c)}</span>`).join('')}</p>`}
   <div class="list">${opts.map(x => `<button class="row" data-act="gpick" data-id="${x.id}" ${g ? 'disabled' : ''} style="${g && x.id !== f.id && x.id !== g ? 'opacity:.4' : ''}">${mark(x)}<span>${fname(x)}</span>${g && x.id === f.id ? '<span class="badge">Answer</span>' : g === x.id ? '<span class="badge l">Your guess</span>' : ''}</button>`).join('')}</div>
@@ -303,8 +308,13 @@ V.settings = () => `<div class="scr">${hd(backB)}<h1 class="h1">Settings</h1>
   <div class="sec"><form data-form="rename" novalidate>${inp('handle', 'Username', { pre: '@', max: 24 })}${form.on === 'rename' ? `<p class="ferr" role="alert">${esc(form.err || '')}</p>` : ''}<button class="pill s w" type="submit">Save username</button></form></div>
   <div class="sec"><form data-form="city" novalidate>${cityInp()}${form.on === 'city' ? `<p class="ferr" role="alert">${esc(form.err || '')}</p>` : ''}<button class="pill s w" type="submit">Save city</button></form></div>
   ${db.anon ? '' : `<div class="sec"><form data-form="newpass" novalidate>${inp('newpass', 'New password', { type: 'password', ac: 'new-password' })}${form.on === 'newpass' ? `<p class="ferr" role="alert">${esc(form.err || '')}</p>` : ''}<button class="pill s w" type="submit">Save password</button></form></div>`}
-  <div class="list">${ME.admin ? `<button class="step" data-go="reports"><span>Reports</span>${ic('arrow')}</button>` : ''}<button class="step" data-go="privacy"><span>What we store</span>${ic('arrow')}</button><button class="step" data-act="signout"><span>Log out</span></button><button class="step red" data-act="ask" data-k="account"><span>Delete my account</span></button></div></div>`;
+  <div class="list">${ME.admin ? `<button class="step" data-go="reports"><span>Reports</span>${ic('arrow')}</button><button class="step" data-go="review"><span>New perfumes</span>${ic('arrow')}</button>` : ''}<button class="step" data-go="privacy"><span>What we store</span>${ic('arrow')}</button><button class="step" data-act="signout"><span>Log out</span></button><button class="step red" data-act="ask" data-k="account"><span>Delete my account</span></button></div></div>`;
 V.privacy = () => `<div class="scr full narrow">${hd(backB)}<h1 class="h1">What we store</h1><div class="prose"><p><b>Public.</b> Your username, posts, ratings, reviews, comments, likes, who you follow, the perfumes you own or want, your lists, and what you put on your profile. Anyone with the link can see these.</p><p><b>Only you.</b> Posts and lists you set to “Only me”.</p><p><b>Never shown.</b> Your email, your password, the suggestions you turned down, and your city if you add one. We use your city to count what’s popular where. You can change or remove it in Settings. We use your email to log you in and to reset your password. Your password is stored scrambled, so we can’t read it.</p><p><b>Picks for you.</b> We suggest perfumes using what you wear, own and rate, and what other people love. We count public posts, ratings and perfumes people own, never “Only me” posts from anyone else.</p><p><b>Photos.</b> Photos on public posts, profile pictures and cover photos can be seen by anyone. Photos on “Only me” posts open only for you. Before a photo is saved we make a fresh copy without the hidden details phones add, like where and when it was taken. Removing a photo, or your account, deletes the file. If you make a share card with a photo you didn’t post, that photo stays on your device.</p><p><b>Reports.</b> If you report something, we see what you reported and why. The person who posted it isn’t told who reported it.</p><p><b>Totals.</b> We may share totals with perfume brands, like how many people wore oud in Doha this month. Totals are only about groups. We never share your name, your email or what you wear as a person.</p><p><b>Leaving.</b> You can delete your account in Settings. Everything you posted goes with it, right away.</p><p><b>Services.</b> Your data is kept by Supabase and the site is hosted by Vercel. We don’t sell your personal data.</p></div></div>`;
+
+/* perfumes people added, waiting for a check */
+const near = x => { const ws = norm(x.name).split(/\s+/).filter(w => w.length > 2), h = norm(x.house); return F.filter(f => f.id !== x.id && !f.user).map(f => { const n = norm(f.n); return [f, ws.filter(w => n.includes(w)).length + (norm(H[f.h].n) === h ? .6 : 0)] }).filter(y => y[1] >= 1).sort((a, b) => b[1] - a[1]).slice(0, 3).map(y => y[0]) };
+V.review = () => { const rs = ME.admin ? use('newfrags', db.newFrags) : null; return `<div class="scr">${hd(backB)}<h1 class="h1">New perfumes</h1>${!ME.admin ? empty('This page is for the people who run ffins.') : `<p class="lede">People added these. Fix the spelling, then approve, or match it to one we already have.</p>${wait(rs) || (rs.length ? rs.map(x => { const k = 'nf' + x.id, same = near(x); form[k + 'n'] ??= x.name; form[k + 'h'] ??= x.house;
+  return `<article class="rep">${inp(k + 'n', 'Perfume name', { max: 60 })}${inp(k + 'h', 'Brand', { max: 60 })}<div class="rb"><button class="pill s" data-act="okfrag" data-id="${x.id}">Approve</button></div>${same.length ? `<p class="mute sm">Already have it? Tap the match.</p><div class="list">${same.map(f => `<button class="row" data-act="samefrag" data-id="${x.id}" data-k="${f.id}">${mark(f)}<span>${fname(f)}</span></button>`).join('')}</div>` : ''}</article>` }).join('') : empty('Nothing to check. Perfumes people add show up here.'))}`}</div>` };
 
 /* reports, for the people who run ffins. The database refuses everyone else */
 const KIND = { l: 'Post', c: 'Comment', r: 'Review', u: 'Profile', f: 'Perfume', t: 'List' };
@@ -366,7 +376,7 @@ const SHEETS = {
 const shareLink = l => location.origin + (tmp.fmt === 'guess' ? '/g/' : '/p/') + l.code + (inDemo ? '?demo' : '');
 /* what a share picture needs: its owner's colours, and each perfume's bottle */
 const cardLook = u => { const k = lk(u), t = { bg: '#F8F6F2', panel: '#ECE8E1', ink: '#161113', mute: '#6B645E', ...THEMES[k.theme] }; t.tile = t.tile || t.panel; t.acc = ACCENTS[k.accent][k.theme === 'night' ? 2 : 1]; return t };
-const cardItem = async f => { const [bg, fg] = TONE[f.g] || TONE.msk, o = { n: f.n, house: H[f.h].n, bg, fg }; if (f.img) { const im = new Image(); im.src = `/img/b/${f.id}.jpg`; try { await im.decode(); o.img = im } catch { } } return o };
+const cardItem = async f => { const [bg, fg] = TONE[f.g] || TONE.msk, o = { n: f.n, house: H[f.h].n, bg, fg }; if (f.img) { const im = new Image(); if (f.img !== 1) im.crossOrigin = 'anonymous'; im.src = bottleUrl(f); try { await im.decode(); o.img = im; o.cut = f.img !== 1 } catch { } } return o };
 const loadPic = u => new Promise((y, n) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => y(im); im.onerror = n; im.src = u + (u.startsWith('http') ? (u.includes('?') ? '&' : '?') + 'c=1' : '') });
 async function paint() {
   const el = app.querySelector('#shimg'), cur = tmp, key = tmp.fmt; if (!el) return; if (tmp.img && tmp.img.key === key) { el.src = tmp.img.src; return }
@@ -383,7 +393,7 @@ const blobOf = async () => (await fetch(app.querySelector('#shimg').src)).blob()
 
 /* ---------- drawing ---------- */
 const TITLES = { home: 'ffins', search: 'Search', you: 'You', login: 'Log in', signup: 'Create account', settings: 'Settings', privacy: 'What we store', reports: 'Reports', picks: 'Picked for you', lists: 'Lists' };
-const NEEDS = ['picks', 'reports', 'you', 'settings', 'welcome'];
+const NEEDS = ['picks', 'reports', 'review', 'you', 'settings', 'welcome'];
 let lastSheet = null;
 function draw(top) {
   const a = document.activeElement, fk = a && a.dataset && a.dataset.in, pos = fk && a.type !== 'date' ? a.selectionStart : null;
@@ -480,6 +490,8 @@ const ACT = {
   async saveprof(t) { t.disabled = true; const p = tmp.pic, x = { bio: tmp.bio.trim(), top: tmp.top, avatar: p && p.path || null }, r = await db.saveAbout(x, p && p.big, ME.profile.avatar); if (r.data) x.avatar = r.data.avatar; if (r.error) { t.disabled = false; toast(r.error); return } Object.assign(ME.profile, x); for (const l of ME.logs) if (l.profiles) l.profiles.avatar = x.avatar; asked = {}; sheet = null; draw(); toast('Profile saved.') },
   nophoto: () => { tmp.pic = null; draw() }, uncrop: () => { tmp.crop = null; lastSheet = null; draw() },
   async crop(t) { t.disabled = true; const cur = tmp; try { const k = cur.crop.shape === 'cover' ? 'cov' : 'pic'; cur[k] = await finish(cur.crop); cur.crop = null } catch { t.disabled = false; toast('We couldn’t use that photo. Try another.'); return } if (cur === tmp) { lastSheet = null; draw() } },
+  async okfrag(t) { const id = t.dataset.id, n = val('nf' + id + 'n'), h = val('nf' + id + 'h'); if (!n || !h) return toast('Type the name and the brand.'); t.disabled = true; const r = await db.reviewFrag({ what: id, act: 'ok', new_name: n, new_house: h }); if (r.error) { t.disabled = false; return toast(r.error === 'taken' ? 'We already have that one. Match it instead.' : r.error) } CACHE.newfrags = CACHE.newfrags.filter(x => x.id !== id); localStorage.removeItem('ffins-cat'); draw(); toast('Approved.') },
+  async samefrag(t) { const id = t.dataset.id; if (t.dataset.sure !== '1') { t.dataset.sure = 1; t.lastElementChild.textContent = 'Tap again to match'; return } t.disabled = true; const r = await db.reviewFrag({ what: id, act: 'merge', into_id: t.dataset.k }); if (r.error) { t.disabled = false; return toast(r.error) } CACHE.newfrags = CACHE.newfrags.filter(x => x.id !== id); await loadMe(); draw(); toast('Matched.') },
   async settle(t) { const x = CACHE.reports[+t.dataset.id], k = t.dataset.k; if (k === 'remove' && t.dataset.sure !== '1') { t.dataset.sure = 1; t.textContent = 'Tap again to delete'; return } t.disabled = true; const r = await db.settle(x, k); if (r.error) { t.disabled = false; return toast(r.error) } CACHE.reports = CACHE.reports.filter(y => y !== x); draw(); toast(k === 'keep' ? 'Kept.' : 'Removed.') },
   mon: t => { ui.month = t.dataset.id; ui.day = null; draw() }, cday: t => { ui.day = ui.day === t.dataset.id ? null : t.dataset.id; draw() }, logday: t => { ACT.log({ dataset: {} }); tmp.day = t.dataset.id; draw() },
   pick: t => { if (sheet === 'look') { const id = t.dataset.id; tmp.sigs = tmp.sigs.filter((x, i) => x !== id || i === tmp.slot); tmp.sigs[Math.min(tmp.slot, tmp.sigs.length)] = id; tmp.slot = null; lastSheet = null; draw(); return } if (sheet === 'prof') { const id = t.dataset.id; tmp.top = tmp.top.filter((x, i) => x !== id || i === tmp.slot); tmp.top[Math.min(tmp.slot, tmp.top.length)] = id; tmp.slot = null; lastSheet = null; draw(); return } if (tmp.lay) { tmp.f2 = t.dataset.id === tmp.f ? null : t.dataset.id; tmp.lay = 0 } else { tmp.f = t.dataset.id; Object.assign(tmp, withReview(tmp.f)); if (tmp.f2 === tmp.f) tmp.f2 = null } tmp.q = ''; lastSheet = null; draw() },
@@ -531,6 +543,9 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) ACT.close();
 /* ---------- start ---------- */
 const loadStats = async () => { const s = await db.stats(); if (s) { STATS = Object.fromEntries(s.map(x => [x.frag, x])); draw() } };
 const loadUserFrags = async () => { (await db.userFrags() || []).forEach(addUserFrag) };
+/* the full list lives in the database. A copy stays on the device, so it opens at once and refreshes a few times a day */
+const loadCatalog = async () => { let c = null; try { c = JSON.parse(localStorage.getItem('ffins-cat') || 'null') } catch { } if (c) addRows(c.rows); if (c && Date.now() - c.at < 216e5) return;
+  const get = async () => { const rows = await db.catalog(); if (!rows || !rows.length) return; addRows(rows); try { localStorage.setItem('ffins-cat', JSON.stringify({ at: Date.now(), rows })) } catch { } }; if (c) get().then(() => draw()); else await get() };
 async function loadMe() { if (!db.uid) { ME = null; return } ME = await db.mine(); if (ME) Object.assign(LIKES, await db.likeCounts([...ME.logs.map(l => 'l:' + l.id), ...ME.lists.map(l => 't:' + l.id)])) }
 /* confirmed by email link: use the username they already chose */
 async function autoName() { if (!ME || ME.profile) return; const h = await db.wantedHandle(); if (h && await db.handleFree(h)) { const r = await db.saveProfile(h); if (!r.error) await loadMe() } }
@@ -542,7 +557,7 @@ async function bringOld() { let o; try { o = JSON.parse(localStorage.getItem('ff
 async function boot() {
   [V_, A_] = route(location.pathname); const recovering = location.hash.includes('type=recovery'); history.replaceState({ d: 0 }, '', location.pathname + location.search + location.hash); draw(true);
   db.onAuth(ev => { if (ev === 'PASSWORD_RECOVERY') { history.replaceState({ d: 0 }, '', '/reset'); show('reset', null) } if (ev === 'SIGNED_OUT' && ME) { ME = null; CACHE = {}; draw(true) } });
-  await db.session(); const extra = Promise.all([loadUserFrags(), loadStats()]).then(() => { listed = true; if (ready) draw() }); if (db.uid) await Promise.all([loadMe(), extra]);
+  await db.session(); const extra = Promise.all([loadCatalog().then(loadUserFrags), loadStats()]).then(() => { listed = true; if (ready) draw() }); if (db.uid) await Promise.all([loadMe(), extra]);
   if (db.anon && ME && !ME.profile) { await db.signOut(); db.use(null); ME = null }
   if (signedIn()) localStorage.removeItem('ffins-1'); else await autoName();
   ready = true; if (recovering) { V_ = 'reset' } draw(true);

@@ -13,7 +13,7 @@ const box=(x,X,Y,w,h,r,col)=>{x.fillStyle=col;x.beginPath();x.roundRect(X,Y,w,h,
 /* one rounded tile: someone's own photo, the bottle, or the perfume's name on its colour. it: {n, img, bg, fg, photo} */
 function tile(x,it,X,Y,w,h,t,fs,r=26){x.save();x.beginPath();x.roundRect(X,Y,w,h,r);x.clip();x.fillStyle=it.img?t.tile:it.bg;x.fillRect(X,Y,w,h);const put=(im,k)=>x.drawImage(im,X+(w-im.width*k)/2,Y+(h-im.height*k)/2,im.width*k,im.height*k);
  if(it.photo)put(it.photo,Math.max(w/it.photo.width,h/it.photo.height));
- else if(it.img){x.globalCompositeOperation='multiply';put(it.img,Math.min(w/it.img.width,h/it.img.height))}
+ else if(it.img){if(!it.cut)x.globalCompositeOperation='multiply';put(it.img,Math.min(w/it.img.width,h/it.img.height))}
  else{const f=`400 ${fs}px Newsreader`,ws=wrap(x,it.n,f,w-fs*.8).slice(0,4);ws.forEach((s,j)=>T(x,s,X+w/2,Y+h/2+fs*.35+(j-(ws.length-1)/2)*fs*1.1,f,it.fg,'center'))}
  x.restore()}
 export const clues = f => [G[f.g][2], ...(f.no.length > 1 ? [f.no[1][0]] : []), H[f.h].city ? 'from ' + H[f.h].city : ''].filter(Boolean);

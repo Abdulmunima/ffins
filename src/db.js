@@ -135,12 +135,16 @@ export const db = {
   // admins only; the database checks
   openReports: () => rd(sb.rpc('open_reports')),
   async settle(x, act) { const a = x.about || {}, paths = (x.item[0] === 'u' ? [a.avatar, a.cover] : [a.photo]).filter(Boolean), r = await w(sb.rpc('settle_report', { what: x.item, act })); if (!r.error && act !== 'keep') await Promise.all(paths.map(p => drop('photos', p))); return r; },
+  newFrags: () => rd(sb.from('fragrances').select('id,name,house,family').eq('status', 'new').order('created_at').limit(100)),
+  reviewFrag: a => w(sb.rpc('review_frag', a)),
   claim: (house, note) => w(sb.from('interest').insert({ kind: 'claim', target: house, note, user_id: db.uid })),
 
   countPeople: async () => { const r = await sb.from('profiles').select('id', { count: 'exact', head: true }); return r.error ? null : r.count; },
 
   // public reads
-  userFrags: () => rd(sb.from('fragrances').select('*').order('created_at').limit(1000)),
+  catalog: () => rd(sb.rpc('catalog')),
+  bottleUrl: (p, little) => `${URL_}/storage/v1/object/public/bottles/${little ? p.replace('.png', '-s.png') : p}`,
+  userFrags: () => rd(sb.from('fragrances').select('id,name,house,family').not('created_by', 'is', null).order('created_at').limit(1000)),
   stats: () => rd(sb.from('frag_stats').select('*').limit(1000)),
   likeCounts: async items => { if (!items.length) return {}; const r = await rd(sb.from('like_counts').select('*').in('item', items)); return Object.fromEntries((r || []).map(x => [x.item, x.n])); },
   feed: (ids, n) => { if (ids && !ids.length) return Promise.resolve([]); let q = sb.from('logs').select(POST).eq('visibility', 'all'); if (ids) q = q.in('user_id', ids); return rd(q.order('created_at', { ascending: false }).limit(n)); },
