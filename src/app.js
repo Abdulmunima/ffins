@@ -46,8 +46,9 @@ const TONE = { cit: ['#EFE5B8', '#54460D'], flo: ['#DED5E6', '#43305B'], grn: ['
 const tone = f => { const [b, k] = TONE[f.g] || TONE.msk; return `background:${b};color:${k}` };
 const bottleUrl = (f, little) => f.img === 1 ? `/img/b/${f.id}.jpg` : db.bottleUrl(f.img, little);
 const bottle = (f, little) => `background-image:url(${bottleUrl(f, little)})`, bt = f => f.img === 1 ? 'bt' : 'bt cut';
-const pic = (f, cls = '', o = {}) => f.img ? `<span class="pic ${bt(f)} ${cls}" style="${bottle(f)}"></span>` : `<span class="pic ty ${cls}" style="${tone(f)}">${o.h1 ? `<h1 class="nm">${esc(f.n)}</h1>` : `<span${f.n.length > 16 || f.n.split(/\s+/).some(w => w.length > 9) ? ' class="long"' : ''}>${esc(f.n)}</span>`}</span>`;
-const mark = (f, big) => f.img ? `<span class="mark ${bt(f)}" style="${bottle(f, !big)}"></span>` : `<span class="mark ty" style="${tone(f)}" aria-hidden="true">${esc([...f.n.replace(/^((the|le|la|un|une)\s+|l[’'])/i, '') || f.n][0].toUpperCase())}</span>`;
+const cut = (f, little) => img(bottleUrl(f, little), '');   // loads as it scrolls into view
+const pic = (f, cls = '', o = {}) => f.img && f.img !== 1 ? `<span class="pic bt cut ${cls}">${cut(f)}</span>` : f.img ? `<span class="pic ${bt(f)} ${cls}" style="${bottle(f)}"></span>` : `<span class="pic ty ${cls}" style="${tone(f)}">${o.h1 ? `<h1 class="nm">${esc(f.n)}</h1>` : `<span${f.n.length > 16 || f.n.split(/\s+/).some(w => w.length > 9) ? ' class="long"' : ''}>${esc(f.n)}</span>`}</span>`;
+const mark = (f, big) => f.img && f.img !== 1 ? `<span class="mark bt cut">${cut(f, !big)}</span>` : f.img ? `<span class="mark ${bt(f)}" style="${bottle(f, !big)}"></span>` : `<span class="mark ty" style="${tone(f)}" aria-hidden="true">${esc([...f.n.replace(/^((the|le|la|un|une)\s+|l[’'])/i, '') || f.n][0].toUpperCase())}</span>`;
 const FAMS = Object.keys(G);
 /* photos people add. Ones already loaded show at once when the screen redraws */
 const LOADED = new Set();
