@@ -3,7 +3,7 @@ import { demoDb, inDemo, leaveDemo } from './demo.js';
 import { addExamples, isExample } from './examples.js';
 import { G, H, F, fr, addUserFrag, addRows, houseId } from './catalog.js';
 import { picksFor, loved, similar } from './picks.js';
-import { seed, stars, FONTS, makeCard, listCard, clues } from './share.js';
+import { seed, stars, FONTS, clues, postCard as postPic, shelfCard } from './share.js';
 import { sorted, mountAz, azHeight, LETTERS } from './az.js';
 import { openPhoto, place, move, zoom, finish } from './photo.js';
 import './style.css';
@@ -88,7 +88,7 @@ function arrive(fresh) { const r = returnTo; returnTo = null; if (r) go(...r, tr
 /* ---------- pieces ---------- */
 const hd = (l, r) => `<div class="hd">${l || ''}${r || '<span></span>'}</div>`;
 const backB = `<button class="ib" data-act="back" aria-label="Back">${ic('back')}</button>`;
-const shareB = `<button class="ib" data-act="copylink" aria-label="Copy link">${ic('share')}</button>`;
+const shareB = `<button class="ib" data-act="copylink" aria-label="Share">${ic('share')}</button>`;
 const link = (v, a) => `href="${esc(pathOf(v, a))}" data-go="${v}" data-a="${esc(a ?? '')}"`;
 const fname = f => `<b>${esc(f.n)}</b><br><span class="mute sm">${esc(H[f.h].n)}</span>`;
 const num = x => (+x).toFixed(1).replace('.0', '');
@@ -115,7 +115,7 @@ function postCard(l, full) {
   const said = `wore ${b ? 'these' : 'this'}${WENT[l.occasion] || ''}`, only = l.visibility === 'me' ? '<p class="mute sm m0">Only you can see this</p>' : '';
   const who = r => `<div class="who"><a ${link('user', h)}>${av(w)}</a><span class="t"><a ${link('user', h)}><b>${esc(h)}</b></a>${ex(l.id)} <span class="mute">${said}${full ? ' ' + (/^(today|yesterday)$/.test(fmt(l.day)) ? fmt(l.day) : 'on ' + fmt(l.day)) : ''}</span></span>${r}</div>`;
   const brand = b && b.h !== f.h ? hlink(f) + ', ' + hlink(b) : hlink(f), note = (l.note ? `<p class="serif words">${esc(l.note)}</p>` : '') + (l.compliments ? `<p class="mute sm words">Got ${plural(l.compliments, 'compliment')}</p>` : '');
-  const share = `<button class="end" data-act="${mine ? 'sharemine' : 'copypost'}" data-id="${mine ? l.id : esc(l.code)}" aria-label="Share">${ic('share')}</button>`;
+  const share = `<button class="end" data-act="${mine ? 'sharemine' : 'sendpost'}" data-id="${mine ? l.id : esc(l.code)}" aria-label="Share">${ic('share')}</button>`;
   if (full) return `<article class="post full"><div class="fx${l.photo ? ' tall' : ''}">${shot(l, f, b)}<div class="over">${backB}<span>${l.visibility === 'all' ? shareB : ''}${menu}</span></div></div>
   ${who(stars_)}<h1 class="h1">${flink(f)}${b ? `<br><span class="mute">+</span> ${flink(b)}` : ''}</h1><p class="mute m0">${brand}</p>${only}${note}
   <div class="acts">${likeB('l:' + l.id)}<span class="n" aria-label="${plural(c, 'comment')}">${ic('talk')}${c || ''}</span>${mine ? share : `<button class="end" data-act="shelf" data-k="want" data-id="${f.id}" aria-pressed="${want}">${ic('mark')}Want</button>`}</div></article>`;
@@ -185,13 +185,15 @@ const landing = () => { const feed = use('feed:all', () => withLikes(db.feed(nul
   <h2 class="h2">How it works</h2><ol class="steps">${STEPS.map(([a, b], i) => `<li><i>${i + 1}</i><span><b>${a}</b><br><span class="mute">${b}</span></span></li>`).join('')}</ol>
   ${Array.isArray(feed) && feed.length ? `<h2 class="h2">What people are wearing</h2>${exNote(feed)}<div class="lfeed">${feed.map(l => postCard(l)).join('')}</div>` : ''}${landLooks()}${homeLists()}<div class="lcta"><h2 class="h1">Start your own</h2><button class="pill" data-go="signup">Create free account</button></div><p class="alt sm mute"><a ${link('privacy')}>What we store</a></p></div>` };
 
+/* the first week of a month, last month's picture is ready */
+const readyMonth = () => { const m = shiftM(today().slice(0, 7), -1); return +today().slice(8) < 8 && monthOf(m).length > 2 ? `<button class="step mready" data-act="sharemonth" data-id="${m}"><span><b>Your ${monthName(m)} is ready</b><br><span class="mute sm">Everything you wore, in one picture</span></span>${ic('arrow')}</button>` : '' };
 V.home = () => {
   if (!signedIn()) return landing();
   const t = ME.logs.filter(l => l.day === today() && fr(l.frag)), steps = [['Add your first scent', ME.logs.length, 'data-act="log"'], ['Add a perfume you own', ME.shelf.some(x => x.kind === 'have'), 'data-go="az"'], ['Follow someone', ME.follows.length, 'data-act="findpeople"']], left = steps.filter(s => !s[1]).length;
   const key = 'feed:' + ui.feed + ':' + ui.n, feed = use(key, () => withLikes(db.feed(ui.feed === 'all' ? null : ME.follows, ui.n)));
   const rep = ME.admin ? use('reports', db.openReports) : null, nf = ME.admin ? use('newfrags', db.newFrags) : null;
   return `<div class="scr">${hd('<span class="wm">ffins</span>', `<a class="me" ${link('you')} aria-label="Your profile">${av(ME.profile)}</a>`)}${upgradeCard()}${Array.isArray(rep) && rep.length ? `<a class="step bar1" ${link('reports')}>${ic('flag')}<span>${plural(rep.length, 'report')} to check</span>${ic('arrow')}</a>` : ''}${Array.isArray(nf) && nf.length ? `<a class="step bar1" ${link('review')}>${ic('flag')}<span>${plural(nf.length, 'new perfume')} to check</span>${ic('arrow')}</a>` : ''}
-  <div class="today"><div class="ask"><h1 class="h1">What are you <br>wearing today?</h1><button class="addb" data-act="log" aria-label="Add what you’re wearing">${ic('plus')}</button></div>${t.length ? `<div class="list">${t.map(l => `<div class="row">${thumb(l)}<a ${link('post', l.code)}>${fname(fr(l.frag))}</a><button class="lk" data-act="sharemine" data-id="${l.id}">Share</button></div>`).join('')}</div>` : ''}</div>
+  <div class="today"><div class="ask"><h1 class="h1">What are you <br>wearing today?</h1><button class="addb" data-act="log" aria-label="Add what you’re wearing">${ic('plus')}</button></div>${t.length ? `<div class="list">${t.map(l => `<div class="row">${thumb(l)}<a ${link('post', l.code)}>${fname(fr(l.frag))}</a><button class="lk" data-act="sharemine" data-id="${l.id}">Share</button></div>`).join('')}</div>` : ''}${readyMonth()}</div>
   ${left ? `<div class="start"><b class="c">Get started</b>${steps.map(([n, ok, a]) => `<button class="step" ${a} ${ok ? 'disabled' : ''}><i class="${ok ? 'ok' : ''}">${ok ? ic('check', 2.4) : ''}</i><span>${n}</span>${ok ? '' : ic('arrow')}</button>`).join('')}</div>` : ''}
   <div class="tabs" role="group" aria-label="Which posts to show">${[['all', 'Everyone'], ['mine', 'Following']].map(([k, l]) => `<button data-act="feed" data-id="${k}" aria-pressed="${ui.feed === k}">${l}</button>`).join('')}</div>
   ${exNote(feed)}${wait(feed) || feed.slice(0, 2).map(l => postCard(l)).join('') + (feed.length ? homePicks() : '') + feed.slice(2, 5).map(l => postCard(l)).join('') + (feed.length ? homeLists() : '') + feed.slice(5).map(l => postCard(l)).join('') || homePicks() + homeLists() + (ui.feed === 'all' ? empty('No posts yet. Yours can be the first.') : empty(ME.follows.length ? 'The people you follow haven’t posted yet.' : 'You don’t follow anyone yet.', '<button class="pill s w mt" data-act="findpeople">Find people</button>'))}
@@ -247,7 +249,7 @@ function diary(all, mine) {
     if (ls) return `<button class="${cls}" data-act="cday" data-id="${k}" aria-pressed="${ui.day === k}" aria-label="${long(k)}: ${esc(ls.map(l => fr(l.frag).n).join(', '))}">${thumb(ls.find(l => l.photo) || ls[0])}${ls.length > 1 ? `<i>${ls.length}</i>` : ''}</button>`;
     return mine && k <= today() ? `<button class="${cls}" data-act="logday" data-id="${k}" aria-label="Add a scent for ${long(k)}"><small>${i}</small></button>` : `<span class="${cls}"><small>${i}</small></span>` };
   return `<div class="cal"><div class="cm"><b>${name}</b><button class="ib" data-act="mon" data-id="${shiftM(m, -1)}" aria-label="Earlier month" ${older || mine ? '' : 'disabled'}>${ic('back')}</button><button class="ib flip" data-act="mon" data-id="${shiftM(m, 1)}" aria-label="Later month" ${newer ? '' : 'disabled'}>${ic('back')}</button></div>
-  <div class="cg">${[0, 1, 2, 3, 4, 5, 6].map(i => `<span class="wd">${new Date(2023, 0, 1 + (WEEK0 + i) % 7).toLocaleDateString('en-GB', { weekday: 'short' }).slice(0, 2)}</span>`).join('')}${'<span></span>'.repeat((first.getDay() - WEEK0 + 7) % 7)}${Array.from({ length: days }, (_, i) => cell(i + 1)).join('')}</div>${mine ? '<p class="hint m0">Tap an empty day to add what you wore.</p>' : ''}</div>
+  <div class="cg">${[0, 1, 2, 3, 4, 5, 6].map(i => `<span class="wd">${new Date(2023, 0, 1 + (WEEK0 + i) % 7).toLocaleDateString('en-GB', { weekday: 'short' }).slice(0, 2)}</span>`).join('')}${'<span></span>'.repeat((first.getDay() - WEEK0 + 7) % 7)}${Array.from({ length: days }, (_, i) => cell(i + 1)).join('')}</div>${mine ? '<p class="hint m0">Tap an empty day to add what you wore.</p>' : ''}${mine && monthOf(m).length ? `<button class="sq w mt" data-act="sharemonth" data-id="${m}">Share my ${monthName(m)}</button>` : ''}</div>
   ${list.length ? `<div class="list">${list.map(l => { const f = fr(l.frag), b = l.frag2 && fr(l.frag2); return `<a class="row drow" ${link('post', l.code)}>${thumb(l)}<span><b>${esc(f.n)}${b ? ` + ${esc(b.n)}` : ''}</b><br><span class="mute sm">${dayD(l.day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}${l.occasion ? ' · ' + esc(l.occasion) : ''}${l.visibility === 'me' ? ' · only you' : ''}</span>${l.note ? `<span class="serif one">${esc(l.note)}</span>` : ''}</span>${+l.rating ? `<span class="rt1">${+l.rating} ★</span>` : ''}</a>` }).join('')}</div>` : empty(`Nothing in ${name}.`)}`;
 }
 /* profiles can have their own colours; the rest of the app keeps its own */
@@ -269,7 +271,7 @@ const lookOf = () => sheet === 'look' ? tmp : isMe() || V_ === 'list' && signedI
 function dress() { const k = lookOf(), a = k && ACCENTS[k.accent][k.theme === 'night' ? 2 : 1], t = k && (THEMES[k.theme] || k.accent !== 'ink' && {}); app.style.cssText = t ? Object.entries({ ...t, acc: a }).map(([a, b]) => `--${a}:${b}`).join(';') + `;color-scheme:${k.theme === 'night' ? 'dark' : 'light'}` : ''; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t && t.bg ? t.bg : '#F1F0EE' }
 const sigCard = (u, s) => { const f = fr(s.frag), b = s.frag2 && fr(s.frag2); if (!f) return ''; return `<a class="sig" ${link('frag', f.id)}>${ownPic(u, f)}<span><span class="sm">My signature${b ? ' is two at once' : ''}</span><b class="c">${esc(f.n)}${b ? ' + ' + esc(b.n) : ''}</b>${s.words ? `<span class="serif">${esc(s.words)}</span>` : ''}</span></a>` };
 const edits = '<div class="eds"><button class="pill s w" data-act="editprof">Edit profile</button><button class="pill s w" data-act="editlook">Make it yours</button></div>';
-const youL = `<button class="ib" data-act="copyme" aria-label="Copy your profile link">${ic('share')}</button>`, youR = `<button class="ib" data-go="settings" aria-label="Settings">${ic('gear')}</button>`;
+const youL = `<button class="ib" data-act="copyme" aria-label="Share your profile">${ic('share')}</button>`, youR = `<button class="ib" data-go="settings" aria-label="Settings">${ic('gear')}</button>`;
 function profile(u, mine) {
   const have = u.shelf.filter(x => x.kind === 'have' && fr(x.frag)), want = u.shelf.filter(x => x.kind === 'want' && fr(x.frag)), dec = u.shelf.filter(x => x.kind === 'dec' && fr(x.frag)), all = [...have, ...dec];
   const tabs = [['diary', 'Diary', u.logs.length], ['have', 'Owns', all.length], ['want', 'Wants', want.length], ['rev', 'Reviews', u.reviews.length]], k = lk(u), shots = [...new Map(u.logs.filter(l => l.photo && !l.again && fr(l.frag)).map(l => [l.photo, l])).values()].sort((a, b) => a.day < b.day ? 1 : -1);
@@ -363,7 +365,6 @@ const SHEETS = {
     <div class="fld"><span class="fl">Perfumes</span>${tmp.items.length ? `<div class="led">${tmp.items.map((x, i) => { const f = fr(x.f); return `<div>${mark(f)}<span><b>${esc(f.n)}</b><input class="why1" data-in="lw" data-i="${i}" maxlength="120" value="${esc(x.w)}" placeholder="Why this one? (optional)" aria-label="Why ${esc(f.n)}"></span><button type="button" class="ib up" data-act="lup" data-id="${i}" ${i ? '' : 'disabled'} aria-label="Move ${esc(f.n)} up">${ic('arrow')}</button><button type="button" class="ib" data-act="lrm" data-id="${i}" aria-label="Remove ${esc(f.n)}">${ic('x')}</button></div>` }).join('')}</div>` : ''}<button type="button" class="tag" data-act="ladd">${ic('plus')} Add perfumes</button></div>
     ${fld('Who can see this?', pills('v', [['all', 'Everyone'], ['me', 'Only me']]))}<div class="stickb"><button class="pill full" data-act="savelist">${tmp.id ? 'Save changes' : 'Save list'}</button></div>` },
   addlist: () => { const f = fr(tmp.f); return `<h2 class="h1">Add ${esc(f.n)} to a list</h2><div class="list">${ME.lists.map(l => { const on = l.items.some(x => x.f === f.id); return `<button class="step" data-act="inlist" data-id="${l.id}" aria-pressed="${on}"><span>${esc(l.title)}<br><span class="mute sm">${listCount(l)}</span></span><i class="${on ? 'ok' : ''}">${on ? ic('check', 2.4) : ''}</i></button>` }).join('')}<button class="step" data-act="newlist" data-id="${f.id}"><span><b>Make a new list</b></span>${ic('plus')}</button></div>` },
-  sharelist: () => { const l = tmp.list, pub = l.visibility === 'all'; return `<h2 class="h1">${tmp.fresh ? pub ? 'Saved. Share it?' : 'Saved' : 'Share this list'}</h2><div class="rail chips">${[['post', 'Post'], ['story', 'Story']].map(([k, n]) => `<button class="tag" data-act="sfmt" data-id="${k}" aria-pressed="${tmp.fmt === k}">${n}</button>`).join('')}</div>${pub ? '' : '<p class="mute">Only you can open this list. The picture shows what’s on it.</p>'}<div class="prev ${tmp.fmt}"><img id="shimg" alt="A picture of this list"></div><div class="sbtns">${navigator.share ? `<button class="pill" data-act="native">${ic('share')} Share</button>` : ''}<button class="pill ${navigator.share ? 'w' : ''}" data-act="saveimg">Save picture</button>${pub ? '<button class="pill w" data-act="copyshare">Copy link</button>' : ''}</div><button class="pill full w gap" data-act="close"><span>${tmp.fresh ? 'Not now' : 'Done'}</span></button>` },
   menu: () => tmp.mine ? `<h2 class="h1">Your post</h2><div class="list"><button class="step" data-act="editlog"><span>Edit</span></button><button class="step red" data-act="ask" data-k="log"><span>Delete</span></button></div>` : isEx(tmp.id) ? `<h2 class="h1">This is an example</h2><p class="lede">${EXWHY}</p><button class="pill full w" data-act="close"><span>OK</span></button>` : `<h2 class="h1">This post</h2><div class="list"><button class="step" data-act="copypost" data-id="${esc(tmp.code)}"><span>Copy link</span></button><button class="step red" data-act="report" data-id="l:${tmp.id}"><span>${tmp.photo ? 'Report photo or post' : 'Report'}</span></button></div>`,
   ask: () => { const [t, b, y] = { log: ['Delete this post?', 'Its likes and comments go too. You can’t undo this.', 'Delete post'], list: ['Delete this list?', 'You can’t undo this.', 'Delete list'], review: ['Delete your rating?', 'You can’t undo this.', 'Delete rating'], account: ['Delete your account?', 'Your diary, ratings, comments and username will be deleted right away. You can’t undo this.', 'Delete my account'] }[tmp.k]; return `<h2 class="h1">${t}</h2><p class="lede">${b}</p><button class="pill full red" data-act="yes"><span>${y}</span></button><button class="pill full w gap" data-act="close"><span>Keep it</span></button>` },
   look: () => { if (tmp.crop) return cropper(tmp.crop); if (tmp.slot !== null) return `<h2 class="h1">Pick your signature</h2>${picker(1)}`;
@@ -373,35 +374,65 @@ const SHEETS = {
     ${fld('Your signature', `<div class="four">${s(0)}${s(1)}</div>`, 'The one people know you by. It can be two worn together.')}${tmp.sigs.length ? `<div class="fld"><label for="i-sw">Say why <span class="mute">(optional)</span></label><input id="i-sw" class="inp" data-in="sw" maxlength="80" placeholder="Worn it since my first job." value="${esc(tmp.sw)}"></div>` : ''}
     ${fld('What people see first', `<div class="tags">${FIRST.map(([k, l]) => `<button type="button" class="tag" data-act="first" data-id="${k}" aria-pressed="${tmp.first === k}">${l}</button>`).join('')}</div>${tmp.first === 'photos' && !ME.logs.some(l => l.photo && l.visibility === 'all') ? '<p class="hint mt">Your diary shows until you post a photo.</p>' : ''}`)}<div class="stickb"><button class="pill full" data-act="savelook">Save</button></div>` },
   report: () => `<h2 class="h1">What’s wrong?</h2><div class="list">${[...(tmp.photo ? ['Nudity or violence in the photo', 'It’s a photo of me or someone I know', 'It’s my photo, used without asking'] : []), 'Spam or fake', 'Rude or hurtful', 'Not about perfume', 'Wrong information', 'Something else'].map(x => `<button class="step" data-act="sendreport" data-id="${x}"><span>${x}</span>${ic('arrow')}</button>`).join('')}</div>`,
-  share: () => { const l = ME.logs.find(x => x.id === tmp.id), pub = l.visibility === 'all', fm = tmp.fmt, needs = fm === 'photo' && !tmp.photo && !l.photo;
-    return `<h2 class="h1">${tmp.fresh ? pub ? 'Posted. Share it?' : 'Saved to your diary' : 'Share'}</h2><div class="rail chips">${[['story', 'Story'], ['post', 'Post'], ['photo', l.photo ? 'Your photo' : 'My photo'], ['sticker', 'Sticker'], ...(pub ? [['guess', 'Guessing game']] : [])].map(([k, n]) => `<button class="tag" data-act="sfmt" data-id="${k}" aria-pressed="${fm === k}">${n}</button>`).join('')}</div>
-    ${{ guess: '<p class="hint">Friends see the clues and tap your link to guess.</p>', sticker: '<p class="hint">See-through, to place on your own photo.</p>', photo: `<p class="hint">${l.photo ? 'Your photo with the perfume on it.' : 'Your picture with the perfume on it. It stays on your device.'}</p>` }[fm] || ''}
-    ${needs ? '' : `<div class="prev ${fm}"><img id="shimg" alt="Your share picture"></div>`}${fm === 'photo' ? `<label class="pill full w gap"><span>${needs ? 'Choose a photo' : 'Choose another photo'}</span>${ic('plus')}<input type="file" accept="image/*" data-in="photo" class="vh"></label>` : ''}
-    ${needs ? '' : `<div class="sbtns">${navigator.share ? `<button class="pill" data-act="native">${ic('share')} Share</button>` : ''}<button class="pill ${navigator.share ? 'w' : ''}" data-act="saveimg">Save picture</button>${pub ? '<button class="pill w" data-act="copyshare">Copy link</button>' : ''}</div>`}<button class="pill full w gap" data-act="close"><span>${tmp.fresh ? 'Not now' : 'Done'}</span></button>` },
 };
-const shareLink = l => location.origin + (tmp.fmt === 'guess' ? '/g/' : '/p/') + l.code + (inDemo ? '?demo' : '');
 /* what a share picture needs: its owner's colours, and each perfume's bottle */
 const cardLook = u => { const k = lk(u), t = { bg: '#F1F0EE', panel: '#E5E3DF', ink: '#161616', mute: '#66635F', ...THEMES[k.theme] }; t.tile = t.tile || t.panel; t.acc = ACCENTS[k.accent][k.theme === 'night' ? 2 : 1]; return t };
 const cardItem = async f => { const [bg, fg] = TONE[f.g] || TONE.msk, o = { n: f.n, house: H[f.h].n, bg, fg }; if (f.img) { const im = new Image(); if (f.img !== 1) im.crossOrigin = 'anonymous'; im.src = bottleUrl(f); try { await im.decode(); o.img = im; o.cut = f.img !== 1 } catch { } } return o };
 const loadPic = u => new Promise((y, n) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => y(im); im.onerror = n; im.src = u + (u.startsWith('http') ? (u.includes('?') ? '&' : '?') + 'c=1' : '') });
-async function paint() {
-  const el = app.querySelector('#shimg'), cur = tmp, key = tmp.fmt; if (!el) return; if (tmp.img && tmp.img.key === key) { el.src = tmp.img.src; return }
-  const l = ME.logs.find(x => x.id === tmp.id), own = l.photo && (key === 'post' || key === 'photo' && !tmp.photo) ? await loadPic(photoOf(l)).catch(() => null) : null, f = fr(l.frag);
-  const [a, b] = await Promise.all([cardItem(f), l.frag2 && fr(l.frag2) ? cardItem(fr(l.frag2)) : null]); await FONTS;
-  const e2 = app.querySelector('#shimg'); if (!e2 || cur !== tmp || tmp.fmt !== key || sheet !== 'share') return; if (key === 'photo' && !tmp.photo && !own) { tmp.fmt = 'story'; draw(); return }
-  if (key === 'post' && own) a.photo = own; const day = fmt(l.day);
-  const src = makeCard(key, { r: +l.rating, t: l.note }, a, b, cardLook(ME.profile), { handle: ME.profile.handle, when: /^today$/i.test(day) ? '' : day, link: (l.visibility === 'all' ? shareLink(l) : location.origin).replace(/^https?:\/\//, ''), photo: tmp.photo || own, clues: clues(f) }); tmp.img = { key, src }; e2.src = src }
+
+/* sharing: pictures you swipe through, one button. tmp: {id} a post, {month} a month, {list} a list; at: the picture you're on */
+const LOOKS = { words: 'Your words', bottle: 'Big bottle', photo: 'Your photo', sticker: 'Sticker for your own story', guess: 'Guessing game', month: 'Your month', list: 'Your list' };
+/* a phone opens its share menu, a computer copies */
+const sendLink = async (url, said) => { if (!navigator.share || !matchMedia('(pointer:coarse)').matches) return copyText(url, said); try { await navigator.share({ url }) } catch (e) { if (e.name !== 'AbortError') copyText(url, said) } };
 const listLink = l => location.origin + '/l/' + l.code;
-async function paintList() { const cur = tmp, l = tmp.list, tall = tmp.fmt === 'story', key = tmp.fmt, el = app.querySelector('#shimg'); if (!el) return; if (tmp.img && tmp.img.key === key) { el.src = tmp.img.src; return }
-  const xs = itemsOf(l), t = cardLook(l.user_id === db.uid ? ME.profile : l.profiles), items = await Promise.all(xs.slice(0, tall ? 9 : 6).map(x => cardItem(x.f))); await FONTS;
-  const e2 = app.querySelector('#shimg'); if (!e2 || cur !== tmp || tmp.fmt !== key || sheet !== 'sharelist') return; const src = listCard(tall, l, items, t, { handle: l.profiles.handle, total: xs.length, link: (l.visibility === 'all' ? listLink(l) : location.origin).replace(/^https?:\/\//, '') }); tmp.img = { key, src }; e2.src = src }
-const blobOf = async () => (await fetch(app.querySelector('#shimg').src)).blob();
+const looksOf = () => { if (tmp.list) return ['list']; if (tmp.month) return ['month']; const l = ME.logs.find(x => x.id === tmp.id), w = !!l.note, q = l.visibility === 'all' ? ['guess'] : []; return l.photo ? ['photo', ...(w ? ['words'] : []), 'bottle', 'sticker', ...q] : [...(w ? ['words'] : []), 'bottle', 'sticker', 'photo', ...q] };
+const lookNow = () => looksOf()[tmp.at || 0];
+const shareUrl = () => { if (tmp.list) return tmp.list.visibility === 'all' ? listLink(tmp.list) : ''; if (tmp.month) return location.origin + '/u/' + ME.profile.handle; const l = ME.logs.find(x => x.id === tmp.id); return l.visibility === 'all' ? location.origin + (lookNow() === 'guess' ? '/g/' : '/p/') + l.code + (inDemo ? '?demo' : '') : '' };
+/* a month's perfumes, most worn first. Posts only you can see stay out of it */
+const monthOf = m => { const n = {}; for (const l of ME ? ME.logs : []) if (l.day.startsWith(m) && l.visibility === 'all') for (const f of [l.frag, l.frag2]) if (f && fr(f)) n[f] = (n[f] || 0) + 1; return Object.entries(n).sort((a, b) => b[1] - a[1]).map(([f, k]) => ({ f: fr(f), k })) };
+const monthName = m => dayD(m + '-01').toLocaleDateString('en-GB', { month: 'long' });
+const PICB = () => `<button data-act="${lookNow() === 'sticker' && window.ClipboardItem ? 'copysticker' : 'saveimg'}">${lookNow() === 'sticker' && window.ClipboardItem ? 'Copy sticker' : 'Save picture'}</button>`;
+const shareLinks = () => `${navigator.share || lookNow() === 'sticker' ? PICB() : ''}${shareUrl() ? '<button data-act="copyshare">Copy link</button>' : '<span class="only">Only you can open this</span>'}`;
+const shareScreen = () => { const ks = looksOf(), l = tmp.id && ME.logs.find(x => x.id === tmp.id), add = k => k === 'photo' && !tmp.photo && !l.photo, ch = t => `<label class="chp">${t}<input type="file" accept="image/*" data-in="photo" class="vh"></label>`;
+  return `<div class="shr" role="dialog" aria-modal="true" aria-label="Share"><div class="wrt"><b>${tmp.fresh ? tmp.list ? 'Saved' : 'Posted' : 'Share'}</b><button data-act="close">Done</button></div>
+  <div class="shs" tabindex="0" role="group" aria-label="Pictures to share. Swipe or use the arrow keys.">${ks.map((k, i) => `<div class="shc l-${k}" data-look="${k}">${add(k) ? ch(`${ic('photo')}<b>Put it on your own photo</b><span>The photo stays on your device</span>`) : `<img alt="${LOOKS[k]}" ${tmp.pics && tmp.pics[k] ? `src="${tmp.pics[k].url}"` : ''}>${k === 'photo' ? ch('Change photo') : ''}`}</div>`).join('')}</div>
+  <div class="shd" aria-hidden="true">${ks.length > 1 ? ks.map(() => '<i></i>').join('') : ''}</div><p class="shn" aria-live="polite"></p><button class="sq" data-act="${navigator.share ? 'native' : 'saveimg'}">${navigator.share ? 'Share' : 'Save picture'}</button><div class="shb"></div></div>` };
+/* keeps the dots, the name and the buttons in step with the picture in the middle */
+function mountShare() {
+  const box = app.querySelector('.shr'), row = box.querySelector('.shs'), cs = [...row.children], ks = looksOf(), step = () => cs.length > 1 ? cs[1].offsetLeft - cs[0].offsetLeft : 1; tmp.at = Math.min(tmp.at || 0, ks.length - 1); tmp.pics = tmp.pics || {};
+  const say = () => { const k = ks[tmp.at]; box.querySelectorAll('.shd i').forEach((d, i) => d.className = i === tmp.at ? 'on' : ''); cs.forEach((c, i) => c.classList.toggle('on', i === tmp.at)); box.querySelector('.shn').textContent = tmp.at === 0 && ks.length > 1 && !tmp.moved ? 'Swipe for more looks' : k === 'guess' ? 'Friends see the shape and guess from your link' : LOOKS[k]; box.querySelector('.shb').innerHTML = shareLinks(); box.querySelector('.sq').disabled = !tmp.pics[k] };
+  row.scrollLeft = tmp.at * step(); say();
+  row.addEventListener('scroll', () => { const i = Math.max(0, Math.min(ks.length - 1, Math.round(row.scrollLeft / step()))); if (i !== tmp.at) { tmp.at = i; tmp.moved = 1; say() } }, { passive: true });
+  const to = i => row.scrollTo({ left: Math.max(0, Math.min(ks.length - 1, i)) * step(), behavior: 'smooth' });
+  row.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); to(tmp.at + d) } }); cs.forEach((c, i) => c.addEventListener('click', () => { if (i !== tmp.at) to(i) }));
+  paintAll(say);
+}
+async function paintAll(say) {
+  const cur = tmp, ks = looksOf(); if (cur.busy) { cur.again = 1; return } cur.busy = 1; await FONTS;
+  const at = cur.at || 0, order = [...ks.keys()].sort((a, b) => Math.abs(a - at) - Math.abs(b - at)); let src;
+  for (const i of order) { const k = ks[i]; if (cur.pics[k]) continue;
+    try { src = src || await picSource(cur); const blob = await drawLook(k, cur, src); if (!blob) continue; if (cur !== tmp) return; cur.pics[k] = { blob, url: URL.createObjectURL(blob) } } catch (e) { console.warn(e); continue }
+    const im = app.querySelector(`.shc.l-${k} img`); if (im) im.src = cur.pics[k].url; if (ks[tmp.at] === k) { const b = app.querySelector('.shr .sq'); if (b) b.disabled = false } }
+  cur.busy = 0; if (cur.again) { cur.again = 0; paintAll(say) }
+}
+async function picSource(s) {
+  if (s.list) return { items: await Promise.all(itemsOf(s.list).slice(0, 9).map(x => cardItem(x.f))) };
+  if (s.month) { const all = monthOf(s.month); return { all, items: await Promise.all(all.slice(0, 9).map(x => cardItem(x.f))) } }
+  const l = ME.logs.find(x => x.id === s.id), [a, b, own] = await Promise.all([cardItem(fr(l.frag)), l.frag2 && fr(l.frag2) ? cardItem(fr(l.frag2)) : null, l.photo ? loadPic(photoOf(l)).catch(() => null) : null]); return { l, a, b, own };
+}
+function drawLook(k, s, d) {
+  if (k === 'list') { const l = s.list, n = itemsOf(l).length, h = l.profiles ? l.profiles.handle : ME.profile.handle; return shelfCard(d.items, cardLook(l.user_id === db.uid ? ME.profile : l.profiles), { title: l.title, names: 1, foot: '@' + h, under: n > 9 ? `and ${n - 9} more` : '' }) }
+  if (k === 'month') { const [t] = d.all, more = d.all.length - 9; return shelfCard(d.items, cardLook(ME.profile), { over: 'What I wore in', title: monthName(s.month), under: [t.k > 1 ? `${t.f.n} the most, ${t.k} days` : '', more > 0 ? `and ${more} more` : ''].filter(Boolean).join(' · '), foot: '@' + ME.profile.handle }) }
+  const photo = s.photo || d.own; if (k === 'photo' && !photo) return null; const l = d.l, f = fr(l.frag);
+  return postPic(k, { words: l.note, photo, today: l.day === today(), notes: f.no.slice(0, 3).map((n, i) => i ? n[0].toLowerCase() : n[0]), link: l.visibility === 'all' ? (location.host + '/g/' + l.code) : '', handle: ME.profile.handle }, d.a, d.b, cardLook(ME.profile));
+}
 
 /* ---------- drawing ---------- */
 const AZ = { src: (f, little) => bottleUrl(f, little), house: f => H[f.h].n, at: id => { azAt = id }, row: (a, f) => { a.href = pathOf('frag', f.id); a.dataset.go = 'frag'; a.dataset.a = f.id; a.draggable = false } };
 /* "I'm wearing this" fills the screen, so there's nothing to do but say how it is */
 const wearSize = () => { const n = (tmp.t || '').length; return n > 150 ? ' s3' : n > 60 ? ' s2' : '' };
 const wearScreen = () => `<div class="wear" role="dialog" aria-modal="true" aria-label="How is it on you?" style="--x:${tmp.x}px;--y:${tmp.y}px"><div class="wrt"><button data-act="unwear">Cancel</button><button data-act="postwear"><b>Post</b></button></div><label for="i-w">How is it on you?</label><textarea id="i-w" class="disp${wearSize()}" data-in="t" maxlength="500" rows="1">${esc(tmp.t || '')}</textarea><div class="wrb"><button data-act="wearwho">${tmp.v === 'me' ? 'Only me' : 'Everyone'} can see this</button><button data-act="wearmore">Add a photo or rating</button></div></div>`;
+const FULL = { wear: () => wearScreen(), share: () => shareScreen() };   // these fill the screen
 const TITLES = { home: 'ffins', az: 'Perfumes', search: 'Search', you: 'You', login: 'Log in', signup: 'Create account', settings: 'Settings', privacy: 'What we store', reports: 'Reports', picks: 'Picked for you', lists: 'Lists' };
 const NEEDS = ['picks', 'reports', 'review', 'you', 'settings', 'welcome'];
 let lastSheet = null;
@@ -418,8 +449,8 @@ function draw(top) {
     h = V[V_](); full = h.startsWith('<div class="scr full') }
   if (!full) { const tb = (v, l, i) => `<a ${link(v)} ${V_ === v || v === 'az' && V_ === 'search' ? 'aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a>`;
     h += `<nav aria-label="Main"><span class="wm navwm">ffins</span>${tb('home', 'Home', 'home')}${tb('az', 'Perfumes', 'flask')}<button class="plus" data-act="log">${ic('plus')}<span>Add</span></button>${signedIn() ? tb('you', 'You', 'user') : tb('login', 'Log in', 'user')}</nav>` }
-  if (sheet) h += `<div class="shade" data-act="shade"><div class="sheet${sheet !== lastSheet ? ' anim' : ''}" role="dialog" aria-modal="true" aria-label="${sheet}"><div class="sh-top"><button class="ib" data-act="close" aria-label="Close">${ic('x')}</button></div>${sheet === 'wear' ? '' : SHEETS[sheet]()}</div></div>`;
-  if (sheet === 'wear') h = h.slice(0, h.lastIndexOf('<div class="shade"')) + wearScreen();
+  if (sheet) h += `<div class="shade" data-act="shade"><div class="sheet${sheet !== lastSheet ? ' anim' : ''}" role="dialog" aria-modal="true" aria-label="${sheet}"><div class="sh-top"><button class="ib" data-act="close" aria-label="Close">${ic('x')}</button></div>${FULL[sheet] ? '' : SHEETS[sheet]()}</div></div>`;
+  if (FULL[sheet]) h = h.slice(0, h.lastIndexOf('<div class="shade"')) + FULL[sheet]();
   if (inDemo) h += `<div class="demobar"><span>Demo. The people and reviews are made up.</span><button data-act="leavedemo">Exit</button></div>`;
   app.className = (full ? 'v-full' : '') + (inDemo ? ' indemo' : ''); 
   const picking = [...app.querySelectorAll('input[type=file]')];   // someone may be choosing a photo right now: keep their button, or the photo is lost
@@ -428,7 +459,7 @@ function draw(top) {
   if (!top) app.querySelectorAll('.rail').forEach((r, i) => { if (ry[i]) r.scrollLeft = ry[i] });
   if (fk && !top) { const el = app.querySelector(`[data-in="${fk}"]`); if (el && el.type !== 'date') { el.focus({ preventScroll: true }); try { el.setSelectionRange(pos, pos) } catch { } } }
   else if (sheet && sheet !== lastSheet && s3) { s3.tabIndex = -1; s3.focus({ preventScroll: true }) }
-  lastSheet = sheet; if (sheet === 'share') paint(); if (sheet === 'sharelist') paintList();
+  lastSheet = sheet; if (sheet === 'share') mountShare();
   const f = V_ === 'frag' && fr(A_), t = f ? f.n : V_ === 'house' && H[A_] ? H[A_].n : V_ === 'user' ? A_ : V_ === 'list' && (getList() || {}).title || TITLES[V_]; document.title = !t || t === 'ffins' ? 'ffins · log, rate and share perfume' : t + ' · ffins';
 }
 
@@ -471,7 +502,7 @@ const ACT = {
   see: () => { form.see = !form.see; draw() }, close: () => { sheet = null; form = {}; draw() }, shade: (t, e) => { if (e.target === t) ACT.close() },
   feed: t => { ui.feed = t.dataset.id; ui.n = 20; draw() }, morefeed: () => { const old = CACHE['feed:' + ui.feed + ':' + ui.n]; ui.n += 20; CACHE['feed:' + ui.feed + ':' + ui.n] = old; draw() }, morelist: () => { ui.more += 40; draw() },
   stab: t => { ui.stab = t.dataset.id; draw() }, fam: t => { ui.fam = t.dataset.id; ui.more = 40; draw() }, ptab: t => { ui.tab = t.dataset.id; draw() }, findpeople: () => { ui.stab = 'p'; ui.q = ''; go('search') },
-  copylink: () => copyText(location.origin + location.pathname, 'Link copied.'), copyme: () => copyText(location.origin + '/u/' + ME.profile.handle, 'Your profile link is copied.'), copypost: t => copyText(location.origin + '/p/' + t.dataset.id, 'Link copied.'),
+  copylink: () => sendLink(location.origin + location.pathname, 'Link copied.'), copyme: () => sendLink(location.origin + '/u/' + ME.profile.handle, 'Your profile link is copied.'), sendpost: t => sendLink(location.origin + '/p/' + t.dataset.id, 'Link copied.'), copypost: t => copyText(location.origin + '/p/' + t.dataset.id, 'Link copied.'),
   async notforme(t) { const id = t.dataset.id, old = ME.hidden; ME.hidden = [...old, id]; draw(); toast('Got it. We won’t suggest that one.'); const r = await db.saveHidden(ME.hidden); if (r.error) { ME.hidden = old; draw(); toast(r.error) } },
   async signout() { await db.signOut(); ME = null; CACHE = {}; LIKES = {}; go('home', null, true); toast('You’re logged out.') },
   follow: t => { if (gate()) return; const id = t.dataset.id; toggle(ME.follows, id, on => db.setFollow(id, on)) },
@@ -488,12 +519,12 @@ const ACT = {
   lpick: t => { const id = t.dataset.id, i = tmp.items.findIndex(x => x.f === id); if (i >= 0) tmp.items.splice(i, 1); else if (tmp.items.length >= 50) return toast('A list can hold 50 perfumes.'); else tmp.items.push({ f: id, w: '' }); draw() },
   async savelist(t) { const title = tmp.lt.trim().replace(/\s+/g, ' '); if (!title) { toast('Give your list a name.'); const el = app.querySelector('[data-in=lt]'); if (el) el.focus(); return } if (!tmp.items.length) return toast('Add at least one perfume.');
     t.disabled = true; const fresh = !tmp.id, r = await db.saveList({ title, note: tmp.ln.trim() || null, items: tmp.items.map(x => ({ f: x.f, w: x.w.trim() })), visibility: tmp.v }, tmp.id); if (r.error) { t.disabled = false; toast(r.error); return }
-    ME.lists = [r.data, ...ME.lists.filter(l => l.id !== r.data.id)]; dropLists(); if (!fresh) { sheet = null; draw(); toast('Saved.'); return } go('list', r.data.code); tmp = { list: r.data, fmt: 'post', fresh: 1 }; sheet = 'sharelist'; draw() },
+    ME.lists = [r.data, ...ME.lists.filter(l => l.id !== r.data.id)]; dropLists(); if (!fresh) { sheet = null; draw(); toast('Saved.'); return } go('list', r.data.code); tmp = { list: r.data, fresh: 1 }; sheet = 'share'; draw() },
   addtolist: t => { if (gate()) return; if (!ME.lists.length) return ACT.newlist(t); tmp = { f: t.dataset.id }; sheet = 'addlist'; draw() },
   async inlist(t) { t.disabled = true; const l = ME.lists.find(x => x.id === t.dataset.id), on = l.items.some(x => x.f === tmp.f); if (on && l.items.length === 1) { t.disabled = false; return toast('That’s the only perfume on it. Open the list to delete it.') } if (!on && l.items.length >= 50) { t.disabled = false; return toast('A list can hold 50 perfumes.') }
     const r = await db.saveList({ items: on ? l.items.filter(x => x.f !== tmp.f) : [...l.items, { f: tmp.f, w: '' }] }, l.id); if (r.error) { t.disabled = false; return toast(r.error) } ME.lists = ME.lists.map(x => x.id === l.id ? r.data : x); dropLists(); draw(); toast(on ? `Removed from ${l.title}.` : `Added to ${l.title}.`) },
   lmenu: () => { const l = getList(); tmp = { id: l.id, mine: l.user_id === db.uid }; sheet = 'lmenu'; draw() },
-  sharelist: () => { tmp = { list: getList(), fmt: 'post' }; sheet = 'sharelist'; draw() },
+  sharelist: () => { tmp = { list: getList() }; sheet = 'share'; draw() },
   editlook: () => { form = {}; const k = lk(ME.profile); tmp = { cov: k.cover ? { url: db.photoUrl(k.cover), path: k.cover } : null, theme: k.theme, accent: k.accent, first: FIRST.some(x => x[0] === k.first) ? k.first : 'diary', sigs: k.sig ? [k.sig.frag, k.sig.frag2].filter(fr) : [], sw: k.sig ? k.sig.words : '', slot: null, q: '' }; sheet = 'look'; draw() },
   bgcol: t => { tmp.theme = t.dataset.id === 'plain' ? '' : t.dataset.id; draw() }, hicol: t => { tmp.accent = t.dataset.id; draw() }, first: t => { tmp.first = t.dataset.id; draw() }, nocover: () => { tmp.cov = null; draw() }, unsig: t => { tmp.sigs.splice(+t.dataset.id, 1); draw() },
   async owncover(t) { const l = ME.logs.find(x => String(x.id) === t.dataset.id), cur = tmp; if (!l) return; try { const r = await fetch(photoOf(l)); if (!r.ok) throw 0; const c = await openPhoto(await r.blob(), 'cover'); if (cur !== tmp) return; tmp.crop = c; lastSheet = null; draw() } catch { toast('That photo didn’t open. Try another.') } },
@@ -518,7 +549,7 @@ const ACT = {
     if (r.error) { draw(); toast(r.error === 'taken' ? 'You already added this one for that day.' : r.error); return }
     if (tmp.r && tmp.v === 'all') { const rv = await reviewFrom(); if (rv.error) toast('Posted, but we couldn’t save your rating. Try “Rate it” on the perfume’s page.') }
     ME.logs = [r.data, ...ME.logs.filter(l => l.id !== r.data.id)].sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : a.created_at < b.created_at ? 1 : -1); asked = {};
-    if (cur !== tmp) return draw(); if (tmp.id) { sheet = null; toast('Saved.') } else if (sheet === 'wear') { toast(tmp.v === 'me' ? 'Saved to your diary.' : 'Posted.'); return ACT.unwear() } else { tmp = { id: r.data.id, fmt: r.data.photo ? 'photo' : 'story', fresh: 1 }; sheet = 'share'; lastSheet = null } draw() },
+    if (cur !== tmp) return draw(); if (tmp.id) { sheet = null; toast('Saved.') } else if (tmp.v === 'me') { toast('Saved to your diary.'); if (sheet === 'wear') return ACT.unwear(); sheet = null } else { tmp = { id: r.data.id, fresh: 1 }; sheet = 'share'; lastSheet = null } draw() },
   async saverate(t) { t.disabled = true; const r = await reviewFrom(1); if (r.error) { t.disabled = false; toast(r.error); return } refresh('frag:' + tmp.f); sheet = null; draw(); toast('Your rating is saved.') },
   menu: t => { const id = t.dataset.id, mine = ME && ME.logs.find(l => l.id === id); let l = mine; if (!l) for (const v of Object.values(CACHE)) { const a = Array.isArray(v) ? v : v && v.logs || [v]; l = a.find(x => x && x.id === id && x.code); if (l) break } tmp = { id, mine: !!mine, code: l ? l.code : '', photo: !!(l && l.photo) }; sheet = 'menu'; draw() },
   editlog: () => { const l = ME.logs.find(x => x.id === tmp.id); tmp = { ...newLog(l.frag), id: l.id, pic: l.photo ? { url: photoOf(l), path: l.photo } : null, f2: l.frag2, r: +l.rating, t: l.note || '', k: l.compliments, o: l.occasion, v: l.visibility, day: l.day, ...withReview(l.frag), more: 1 }; sheet = 'log'; draw() },
@@ -532,10 +563,11 @@ const ACT = {
   report: t => { if (gate()) return; tmp = { item: t.dataset.id, photo: tmp.photo && t.dataset.id[0] === 'l' || t.dataset.photo === '1' }; sheet = 'report'; draw() }, async sendreport(t) { const r = await db.report(tmp.item, t.dataset.id); sheet = null; draw(); toast(r.error || 'Thanks. We’ll take a look.') },
   addfrag: () => { if (gate()) return; const back_ = sheet === 'log' ? tmp : null, q = (back_ ? back_.q : ui.q || '').trim(); form = { fn: q }; tmp = { back: back_ }; sheet = 'add'; draw() },
   claim: t => { if (gate()) return; form = {}; tmp = { h: t.dataset.id }; sheet = 'claim'; draw() },
-  sharemine: t => { const l = ME.logs.find(x => x.id === t.dataset.id); tmp = { id: t.dataset.id, fmt: l && l.photo ? 'photo' : 'story' }; sheet = 'share'; draw() }, sfmt: t => { tmp.fmt = t.dataset.id; tmp.img = null; draw() },
-  copyshare: () => copyText(tmp.list ? listLink(tmp.list) : shareLink(ME.logs.find(l => l.id === tmp.id)), 'Link copied.'),
-  async saveimg() { if (!tmp.img) return; const a = document.createElement('a'); a.href = tmp.img.src; a.download = 'ffins-' + tmp.fmt + (tmp.fmt === 'sticker' ? '.png' : '.jpg'); document.body.appendChild(a); a.click(); a.remove() },
-  async native() { if (!tmp.img) return; const l = tmp.list || ME.logs.find(x => x.id === tmp.id), url = tmp.list ? l.visibility === 'all' ? listLink(l) : location.origin : l.visibility === 'all' ? shareLink(l) : location.origin; try { const b = await blobOf(), file = new File([b], 'ffins.' + (b.type === 'image/png' ? 'png' : 'jpg'), { type: b.type }); await navigator.share(navigator.canShare && navigator.canShare({ files: [file] }) ? { files: [file], text: url } : { url }) } catch (e) { if (e.name !== 'AbortError') toast('Sharing didn’t open. Save the picture instead.') } },
+  sharemine: t => { tmp = { id: t.dataset.id }; sheet = 'share'; draw() }, sharemonth: t => { tmp = { month: t.dataset.id }; sheet = 'share'; draw() },
+  copyshare: () => copyText(shareUrl(), 'Link copied.'),
+  saveimg() { const p = tmp.pics[lookNow()]; if (!p) return; const a = document.createElement('a'); a.href = p.url; a.download = 'ffins-' + lookNow() + (p.blob.type === 'image/png' ? '.png' : '.jpg'); document.body.appendChild(a); a.click(); a.remove() },
+  async copysticker() { const p = tmp.pics.sticker; if (!p) return; try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': p.blob })]); toast('Copied. Open your story and paste it.') } catch { ACT.saveimg() } },
+  async native() { const p = tmp.pics[lookNow()], url = shareUrl(); if (!p) return; try { const file = new File([p.blob], 'ffins.' + (p.blob.type === 'image/png' ? 'png' : 'jpg'), { type: p.blob.type }); await navigator.share(navigator.canShare && navigator.canShare({ files: [file] }) ? { files: [file], ...(url && { text: url }) } : { url: url || location.origin }) } catch (e) { if (e.name !== 'AbortError') toast('Sharing didn’t open. Save the picture instead.') } },
   async gpick(t) { form.pick = t.dataset.id; draw(); const l = getPost(); if (l.user_id !== db.uid) await db.guess(l.id, form.pick); CACHE['gs:' + l.id] = await db.guessStats(l.id); draw() },
 };
 app.addEventListener('click', e => { const t = e.target.closest('[data-act],[data-go]'); if (!t || e.metaKey || e.ctrlKey) return; if (t.dataset.go) { e.preventDefault(); if (t.closest('.sheet') && !t.closest('.shade')) return; if (V_ === 'signup' || V_ === 'login') { const k = form.email; go(t.dataset.go, t.dataset.a || null); form.email = k; if (k) draw(); return } if (t.dataset.go === 'you' || t.dataset.go === 'user') ui.tab = ''; go(t.dataset.go, t.dataset.a || null); return } ACT[t.dataset.act](t, e) });
@@ -544,7 +576,7 @@ app.addEventListener('input', e => { const k = e.target.dataset.in; if (!k || e.
   if (k === 't' && sheet === 'wear') { tmp.t = v; e.target.className = 'disp' + wearSize(); return } if (k === 't' || k === 'bio' || k === 'sw' || k === 'lt' || k === 'ln') { tmp[k] = v; return } if (k === 'day') { if (v && v <= today()) tmp.day = v; draw(); return }
   if (k === 'q') { ui.q = v; ui.more = 40; clearTimeout(app._t); if (ui.stab === 'p') app._t = setTimeout(draw, 300); else draw(); return } if (k === 'pq') { tmp.q = v; draw(); return } if (k === 'lq') { tmp.pq = v; draw(); return } if (k === 'lw') { tmp.items[+e.target.dataset.i].w = v; return } form[k] = v });
 app.addEventListener('change', async e => { const k = e.target.dataset.in, f = e.target.files && e.target.files[0]; if (!f) return; const cur = tmp;
-  try { const c = await openPhoto(f, k === 'addface' ? 'face' : k === 'addcover' ? 'cover' : 'post'); if (cur !== tmp) return; if (k === 'photo') { tmp.photo = c.im; tmp.img = null } else { tmp.crop = c; lastSheet = null } draw() } catch { toast('That photo didn’t open. Try another.') } });
+  try { const c = await openPhoto(f, k === 'addface' ? 'face' : k === 'addcover' ? 'cover' : 'post'); if (cur !== tmp) return; if (k === 'photo') { tmp.photo = c.im; if (tmp.pics) delete tmp.pics.photo } else { tmp.crop = c; lastSheet = null } draw() } catch { toast('That photo didn’t open. Try another.') } });
 /* moving a photo: drag, two fingers, mouse wheel or arrow keys */
 const recrop = () => { const el = app.querySelector('[data-crop] img'), z = app.querySelector('[data-in=zoom]'); if (el && tmp.crop) el.style.cssText = place(tmp.crop); if (z && tmp.crop) z.value = tmp.crop.z };
 const fingers = new Map();
@@ -554,7 +586,7 @@ app.addEventListener('pointermove', e => { const p = fingers.get(e.pointerId), b
 for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => fingers.delete(e.pointerId));
 app.addEventListener('wheel', e => { if (!tmp.crop || !e.target.closest('[data-crop]')) return; e.preventDefault(); zoom(tmp.crop, tmp.crop.z * (1 - e.deltaY / 500)); recrop() }, { passive: false });
 app.addEventListener('keydown', e => { const k = { ArrowLeft: [-.04, 0], ArrowRight: [.04, 0], ArrowUp: [0, -.04], ArrowDown: [0, .04] }[e.key]; if (!k || !tmp.crop || !e.target.matches('[data-crop]')) return; e.preventDefault(); move(tmp.crop, ...k); recrop() });
-addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) sheet === 'wear' ? ACT.unwear() : ACT.close(); if (e.key === 'Tab' && sheet) { const s = [...app.querySelectorAll('.sheet button:not(:disabled),.sheet input,.sheet textarea,.wear button,.wear textarea')], i = s.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === s.length - 1) { e.preventDefault(); s[e.shiftKey ? s.length - 1 : 0].focus() } } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) sheet === 'wear' ? ACT.unwear() : ACT.close(); if (e.key === 'Tab' && sheet) { const s = [...app.querySelectorAll('.sheet button:not(:disabled),.sheet input,.sheet textarea,.wear button,.wear textarea,.shr button:not(:disabled),.shr input')], i = s.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === s.length - 1) { e.preventDefault(); s[e.shiftKey ? s.length - 1 : 0].focus() } } });
 
 /* ---------- start ---------- */
 const loadStats = async () => { const s = await db.stats(); if (s) { STATS = Object.fromEntries(s.map(x => [x.frag, x])); draw() } };

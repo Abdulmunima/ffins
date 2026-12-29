@@ -2,61 +2,52 @@
 import { G, H } from './catalog.js';
 export const seed = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 2147483647; return () => (h = h * 16807 % 2147483647) / 2147483647 };
 export const stars = n => '★'.repeat(Math.floor(n)) + (n % 1 ? '½' : '');
-export const FONTS = (async () => { try { await Promise.all(["700 80px 'Inter Tight'", "600 80px 'Inter Tight'", "500 40px 'Inter Tight'", "400 60px Newsreader"].map(x => document.fonts.load(x))) } catch (e) {} })();
-const UI = "'Inter Tight',sans-serif";
+export const FONTS = (async () => { try { await Promise.all(["700 80px 'Inter Tight'", "600 80px 'Inter Tight'", "500 40px 'Inter Tight'", "400 60px 'Instrument Serif'"].map(x => document.fonts.load(x))) } catch (e) {} })();
+const UI = "'Inter Tight',sans-serif", SE = "'Instrument Serif',Georgia,serif", INK = '#161616';
 function T(ctx,s,x,y,font,col='#fff',al='left',ls='0px'){ctx.font=font;ctx.fillStyle=col;ctx.textAlign=al;if('letterSpacing' in ctx)ctx.letterSpacing=ls;ctx.fillText(s,x,y);if('letterSpacing' in ctx)ctx.letterSpacing='0px'}
 function wrap(ctx,s,font,max,ls){ctx.font=font;if('letterSpacing' in ctx)ctx.letterSpacing=ls||'0px';const out=[];let l='';for(const x of s.split(/\s+/)){const t=l?l+' '+x:x;if(ctx.measureText(t).width>max&&l){out.push(l);l=x}else l=t}if(l)out.push(l);if('letterSpacing' in ctx)ctx.letterSpacing='0px';return out}
 const fit=(ctx,s,font,max)=>{ctx.font=font;if(ctx.measureText(s).width<=max)return s;while(ctx.measureText(s+'…').width>max&&s.length>1)s=s.slice(0,-1).trimEnd();return s+'…'}
 const clip=(ctx,ls,n,font,max)=>ls.length<=n?ls:[...ls.slice(0,n-1),fit(ctx,ls[n-1]+' '+ls.slice(n).join(' '),font,max)];
-const page=(W,Y,bg)=>{const c=document.createElement('canvas');c.width=W;c.height=Y;const x=c.getContext('2d');if(bg){x.fillStyle=bg;x.fillRect(0,0,W,Y)}return [c,x]};
-const box=(x,X,Y,w,h,r,col)=>{x.fillStyle=col;x.beginPath();x.roundRect(X,Y,w,h,r);x.fill()};
-/* one rounded tile: someone's own photo, the bottle, or the perfume's name on its colour. it: {n, img, bg, fg, photo} */
-function tile(x,it,X,Y,w,h,t,fs,r=26){x.save();x.beginPath();x.roundRect(X,Y,w,h,r);x.clip();x.fillStyle=it.img?t.tile:it.bg;x.fillRect(X,Y,w,h);const put=(im,k)=>x.drawImage(im,X+(w-im.width*k)/2,Y+(h-im.height*k)/2,im.width*k,im.height*k);
- if(it.photo)put(it.photo,Math.max(w/it.photo.width,h/it.photo.height));
- else if(it.img){if(!it.cut)x.globalCompositeOperation='multiply';put(it.img,Math.min(w/it.img.width,h/it.img.height))}
- else{const f=`400 ${fs}px Newsreader`,ws=wrap(x,it.n,f,w-fs*.8).slice(0,4);ws.forEach((s,j)=>T(x,s,X+w/2,Y+h/2+fs*.35+(j-(ws.length-1)/2)*fs*1.1,f,it.fg,'center'))}
- x.restore()}
 export const clues = f => [G[f.g][2], ...(f.no.length > 1 ? [f.no[1][0]] : []), H[f.h].city ? 'from ' + H[f.h].city : ''].filter(Boolean);
-/* a list as a picture. t: its owner's colours. items: {n, img, bg, fg} */
-export function listCard(tall,l,items,t,o){
- const W=1080,Y=tall?1920:1350,M=72,c=document.createElement('canvas');c.width=W;c.height=Y;const x=c.getContext('2d');
- x.fillStyle=t.bg;x.fillRect(0,0,W,Y);const top=tall?190:M+52,foot=Y-(tall?190:M);
- T(x,'ffins',M,top,`700 68px ${UI}`,t.ink,'left','-4px');T(x,'@'+o.handle,W-M,top-6,`500 34px ${UI}`,t.mute,'right');
- let y=top+(tall?170:130);const f=`600 104px ${UI}`;let ls=wrap(x,l.title,f,W-M*2,'-5px');const small=ls.length>2,font=small?`600 76px ${UI}`:f,lh=small?80:104;if(small)ls=wrap(x,l.title,font,W-M*2,'-3px').slice(0,3);
- ls.forEach((s,i)=>{while(x.font=font,x.measureText(s).width>W-M*2+20&&s.length>2)s=s.slice(0,-2)+'…';T(x,s,M,y+i*lh,font,t.ink,'left',small?'-3px':'-5px')});y+=(ls.length-1)*lh+66;
- T(x,`${o.total} ${o.total===1?'perfume':'perfumes'}`,M,y,`500 36px ${UI}`,t.acc);y+=46;
- const show=items.slice(0,tall?9:6),n=show.length,cols=n===1?1:n===2||n===4?2:3,rows=Math.ceil(n/cols),g=20,w=(W-M*2-g*(cols-1))/cols,nm=58,room=(foot-60-y-g*(rows-1))/rows-nm,h=Math.min(w*1.3,room);
- show.forEach((it,i)=>{const cx=M+(i%cols)*(w+g),cy=y+Math.floor(i/cols)*(h+nm+g);tile(x,it,cx,cy,w,h,t,cols===1?90:cols===2?56:44);
-  T(x,fit(x,it.n,`600 30px ${UI}`,w),cx,cy+h+42,`600 30px ${UI}`,t.ink)});
- T(x,o.link,M,foot,`500 34px ${UI}`,t.mute);if(o.total>n)T(x,`+ ${o.total-n} more`,W-M,foot,`600 34px ${UI}`,t.ink,'right');return c.toDataURL('image/jpeg',.92)}
-/* a post as a picture, in its owner's colours. fmt: story, post, photo, sticker, guess.
-   d: {r: stars, t: words}, a/b: the scents {n, house, img, bg, fg}, o: {handle, when, link, photo, clues} */
-export function makeCard(fmt,d,a,b,t,o){
- const W=fmt==='sticker'?900:1080,Y=fmt==='post'?1350:fmt==='sticker'?1000:1920,M=72,tall=Y===1920,name=a.n+(b?' + '+b.n:''),house=b&&b.house!==a.house?a.house+', '+b.house:a.house,rate=d.r?`${String(+d.r)} ★`:'',plain=!b&&!a.img&&!a.photo;   // plain: the tile already says the name
-
- const pair=(x,X,Y,w,h,fs,r)=>{if(!b||a.photo)return tile(x,a,X,Y,w,h,t,fs,r);const g=16,k=(w-g)/2;tile(x,a,X,Y,k,h,t,fs*.7,r);tile(x,b,X+k+g,Y,k,h,t,fs*.7,r)};
- const width=(x,s,f)=>{if(!s)return 0;x.font=f;return x.measureText(s).width+24};
- /* see-through round the edge, so it sits on any photo */
- if(fmt==='sticker'){const [c,x]=page(W,Y),f=`600 58px ${UI}`,ls=plain?[]:clip(x,wrap(x,name,f,W-160,'-2px'),2,f,W-160),py=Y-40-(ls.length*62+76);
-  x.shadowColor='rgba(0,0,0,.18)';x.shadowBlur=30;box(x,40,40,W-80,Y-80,48,t.bg);x.shadowColor='transparent';pair(x,64,64,W-128,py-64-24,84,30);
-  ls.forEach((s,i)=>T(x,s,80,py+46+i*62,f,t.ink,'left','-2px'));const y=Y-76,rf=`600 34px ${UI}`,sf=`500 32px ${UI}`,right=(rate?rate+'  ':'')+'ffins';
-  T(x,right,W-80,y,rf,t.ink,'right');T(x,fit(x,house,sf,W-160-width(x,right,rf)),80,y,sf,t.mute);return c.toDataURL('image/png')}
- /* the whole photo, with a small card of what it is */
- if(fmt==='photo'&&o.photo){const [c,x]=page(W,Y),im=o.photo,s=Math.max(W/im.width,Y/im.height);x.drawImage(im,(W-im.width*s)/2,(Y-im.height*s)/2,im.width*s,im.height*s);
-  const g=x.createLinearGradient(0,0,0,420);g.addColorStop(0,'rgba(0,0,0,.42)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,W,420);T(x,'ffins',M,190,`700 68px ${UI}`,'#fff','left','-4px');T(x,'@'+o.handle,W-M,184,`500 34px ${UI}`,'#fff','right');
-  const th=b?300:a.img?190:0,tx=M+28+(th?th+32:16),mw=W-M-36-tx,f=`600 50px ${UI}`,ls=clip(x,wrap(x,name,f,mw,'-1px'),2,f,mw),h=246,y=Y-190-h;box(x,M,y,W-M*2,h,40,t.bg);if(th)pair(x,M+28,y+28,th,190,30,22);
-  const sf=`500 32px ${UI}`,top=y+(h-(ls.length*54+(rate?88:42)))/2+44;ls.forEach((s,i)=>T(x,s,tx,top+i*54,f,t.ink,'left','-1px'));const y2=top+ls.length*54-6;T(x,fit(x,house,sf,mw),tx,y2,sf,t.mute);if(rate)T(x,rate,tx,y2+46,`600 34px ${UI}`,t.acc);
-  return c.toDataURL('image/jpeg',.92)}
- const [c,x]=page(W,Y,t.bg),top=tall?190:M+52,foot=Y-(tall?190:M),lf=`500 34px ${UI}`;
- T(x,'ffins',M,top,`700 68px ${UI}`,t.ink,'left','-4px');T(x,'@'+o.handle,W-M,top-6,lf,t.mute,'right');
- if(fmt==='guess'){const f=`600 128px ${UI}`;wrap(x,o.when?'What was I wearing?':'What am I wearing?',f,W-M*2,'-6px').forEach((s,i)=>T(x,s,M,top+200+i*126,f,t.ink,'left','-6px'));
-  const y=top+396,cf=`500 40px ${UI}`,n=o.clues.length,h=foot-150-y-n*96-70;box(x,M,y,W-M*2,h,26,t.panel);T(x,'?',W/2,y+h/2+130,'400 380px Newsreader',t.acc,'center');
-  T(x,'Clues',M,y+h+64,`600 40px ${UI}`,t.ink);o.clues.forEach((s,i)=>{const cy=y+h+100+i*96;x.font=cf;const w=x.measureText(s).width+64;box(x,M,cy,w,80,40,t.panel);T(x,s,M+32,cy+54,cf,t.ink)});
-  T(x,'Tap the link to guess',M,foot-48,`600 40px ${UI}`,t.ink);T(x,o.link,M,foot,lf,t.mute);return c.toDataURL('image/jpeg',.92)}
- /* words first, from the bottom up; the bottle gets all the room that's left */
- const long=wrap(x,name,`600 100px ${UI}`,W-M*2,'-5px').length>2,ns=long?72:100,nf=`600 ${ns}px ${UI}`,nl=plain?[]:clip(x,wrap(x,name,nf,W-M*2,long?'-3px':'-5px'),3,nf,W-M*2),qs=tall?56:48,qf=`400 ${qs}px Newsreader`,ql=d.t?clip(x,wrap(x,d.t,qf,W-M*2),tall?5:3,qf,W-M*2):[];
- let y=foot;T(x,o.link,M,y,lf,t.mute);y-=34+(tall?54:40);
- ql.slice().reverse().forEach(s=>{T(x,s,M,y,qf,t.ink);y-=qs*1.24});if(ql.length)y-=26;
- const rf=`600 44px ${UI}`,hf=`500 38px ${UI}`;if(rate)T(x,rate,W-M,y,rf,t.ink,'right');T(x,fit(x,house,hf,W-M*2-width(x,rate,rf)),M,y,hf,t.mute);y-=62;
- nl.slice().reverse().forEach(s=>{T(x,s,M,y,nf,t.ink,'left',long?'-3px':'-5px');y-=ns});T(x,o.when?'What I wore · '+o.when:'What I’m wearing',M,y,`500 36px ${UI}`,t.acc);y-=36+(tall?40:30);
- const ty=top+(tall?64:44);pair(x,M,ty,W-M*2,y-ty,120,32);return c.toDataURL('image/jpeg',.92)}
+const W=1080,Y=1920,M=72,FOOT=Y-150,TOP=236;   // apps cover the very top and bottom of a story, so nothing sits there
+const page=(w,h,bg)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');if(bg){x.fillStyle=bg;x.fillRect(0,0,w,h)}return [c,x]};
+const RTL=s=>/[\u0590-\u08ff]/.test(s);
+/* the biggest size at which the words still fit the space */
+function big(x,s,w,h,max,min,lead=.98){for(let f=max;;f-=4){const font=`400 ${f}px ${SE}`,ls=wrap(x,s,font,w,-f*.022+'px');x.font=font;if('letterSpacing' in x)x.letterSpacing=-f*.022+'px';const wide=ls.some(l=>x.measureText(l).width>w);if('letterSpacing' in x)x.letterSpacing='0px';
+ if(!wide&&ls.length*f*lead<=h||f<=min){const n=Math.max(1,Math.floor(h/(f*lead)));return{f,font,ls:ls.length>n?clip(x,ls,n,font,w):ls,lead:f*lead,h:Math.min(ls.length,n)*f*lead}}}}
+/* writes them with their top at y. Arabic and Hebrew sit on the right */
+function write(x,t,y,col,al='left',X=M,w=W-M*2){t.ls.forEach((l,i)=>{const r=al==='left'&&RTL(l);x.direction=RTL(l)?'rtl':'ltr';T(x,l,al==='center'?X+w/2:r?X+w:X-t.f*.02,y+t.f*.8+i*t.lead,t.font,col,al==='center'?al:r?'right':'left',-t.f*.022+'px');x.direction='ltr'})}
+/* only the bottle: photos come with empty space around them, which is measured once and left out */
+function edges(im){if(im.edges)return im.edges;const k=Math.min(1,200/im.height),w=Math.round(im.width*k),h=Math.round(im.height*k),[c,x]=page(w,h);x.drawImage(im,0,0,w,h);const d=x.getImageData(0,0,w,h).data;let a=w,b=h,e=0,f=0;for(let i=0;i<w*h;i++)if(d[i*4+3]>40){const X=i%w,Q=i/w|0;if(X<a)a=X;if(X>e)e=X;if(Q<b)b=Q;if(Q>f)f=Q}
+ return im.edges=e<=a?[0,0,im.width,im.height]:[a/k,b/k,(e-a+1)/k,(f-b+1)/k]}
+/* a bottle standing on the line y, centred on X */
+function stand(x,it,X,y,w,h,flat){if(!it.img)return 0;const [a,b,e,f]=it.cut?edges(it.img):[0,0,it.img.width,it.img.height],k=Math.min(w/e,h/f),dw=e*k,dh=f*k;let im=it.img,s=[a,b,e,f];
+ if(flat){const [c,q]=page(Math.ceil(dw),Math.ceil(dh));q.drawImage(im,...s,0,0,dw,dh);q.globalCompositeOperation='source-in';q.fillStyle=flat;q.fillRect(0,0,dw,dh);im=c;s=[0,0,c.width,c.height]}
+ x.save();if(!it.cut)x.globalCompositeOperation='multiply';x.imageSmoothingQuality='high';x.drawImage(im,...s,X-dw/2,y-dh,dw,dh);x.restore();return dw}
+const foot=(x,l,col)=>{const f=`500 40px ${UI}`;T(x,'ffins',W-M,FOOT,`700 74px ${UI}`,col,'right','-4.400px');T(x,fit(x,l,f,W-M*2-220),M,FOOT,f,col)};
+const out=(c,png)=>new Promise(r=>c.toBlob(r,png?'image/png':'image/jpeg',.92));
+/* what was worn or listed, standing in rows. names: say what each one is */
+function rows(x,items,top,bottom,ink,mute,names){const n=items.length,cols=n===1?1:n===2||n===4?2:3,R=Math.ceil(n/cols),g=names?92:56,h=(bottom-top-g*(R-1)-(names?66:0))/R,w=(W-M*2-40*(cols-1))/cols;
+ items.forEach((it,i)=>{const r=i/cols|0,inRow=Math.min(cols,n-r*cols),X=(inRow===cols||cols===1?M:M+(cols-inRow)*(w+40)/2)+(i%cols)*(w+40)+w/2,y=top+r*(h+g)+h;if(it.img)stand(x,it,X,y,w*.92,h);else{const t=big(x,it.n,w,h*.8,cols===1?200:92,38);write(x,t,y-h/2-t.h/2,ink,'center',X-w/2,w)}
+  if(names){const f=`500 32px ${UI}`;T(x,fit(x,it.n,f,w),X,y+50,f,it.img?ink:mute,'center')}})}
+/* a month of perfume, or a list, as one picture. o: {over, title, under, foot, more} */
+export async function shelfCard(items,t,o){const [c,x]=page(W,Y,t.bg);let y=TOP;if(o.over){T(x,o.over,M,y+36,`400 46px ${UI}`,t.ink);y+=62}const h=big(x,o.title,W-M*2,o.over?270:340,o.over?256:190,84);write(x,h,y,t.ink);y+=h.h+70;
+ if(o.under)T(x,fit(x,o.under,`400 40px ${UI}`,W-M*2),M,FOOT-88,`400 40px ${UI}`,t.mute);rows(x,items.slice(0,9),y,FOOT-(o.under?180:120),t.ink,t.mute,o.names);foot(x,o.foot,t.ink);return out(c)}
+/* one post as a picture. look: words, bottle, photo, sticker, guess
+   p: {words, photo, today, notes, link, handle}; a and b: the perfumes {n, house, img, cut}; t: the person's colours */
+export async function postCard(look,p,a,b,t){
+ const name=a.n+(b?' + '+b.n:''),house=b&&b.house!==a.house?a.house+', '+b.house:a.house,at='@'+p.handle,has=[a,b].filter(i=>i&&i.img);
+ if(look==='sticker'){const [c,x]=page(1000,has.length?1180:420),f=`400 86px ${SE}`,cx=500,H=c.height;x.translate(cx,H/2);x.rotate(has.length?.1:-.05);x.translate(-cx,-H/2);const base=has.length?H-190:H/2+40;x.shadowColor='rgba(0,0,0,.32)';x.shadowBlur=36;x.shadowOffsetY=20;
+  has.forEach((i,k)=>stand(x,i,cx+(has.length>1?k*330-165:0),base,has.length>1?320:640,820));x.font=f;if('letterSpacing' in x)x.letterSpacing='-1.700px';const wf=`700 48px ${UI}`,s=fit(x,name,f,620),w=x.measureText(s).width;x.font=wf;if('letterSpacing' in x)x.letterSpacing='-2.900px';const w2=x.measureText('ffins').width,all=w+w2+100;x.shadowBlur=has.length?0:36;x.shadowOffsetY=has.length?0:14;x.fillStyle='#fff';x.fillRect(cx-all/2,base-46,all,132);x.shadowColor='transparent';
+  T(x,s,cx-all/2+38,base+44,f,INK,'left','-1.700px');T(x,'ffins',cx-all/2+w+62,base+44,wf,INK,'left','-2.900px');return out(c,1)}
+ if(look==='photo'){const [c,x]=page(W,Y,INK),im=p.photo,k=Math.max(W/im.width,Y/im.height);x.drawImage(im,(W-im.width*k)/2,(Y-im.height*k)/2,im.width*k,im.height*k);const g=x.createLinearGradient(0,Y*.44,0,Y);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.72,'rgba(0,0,0,.66)');g.addColorStop(1,'rgba(0,0,0,.8)');x.fillStyle=g;x.fillRect(0,0,W,Y);
+  const h=big(x,p.words||name,W-M*2,520,164,64);let y=FOOT-120;const nf=`500 46px ${UI}`,hf=`400 40px ${UI}`;T(x,fit(x,house,hf,W-M*2),M,y,hf,'#fff');y-=56;if(p.words){T(x,fit(x,name,nf,W-M*2),M,y,nf,'#fff');y-=70}write(x,h,y-h.h+(p.words?0:20),'#fff');foot(x,at,'#fff');return out(c)}
+ if(look==='words'){const [c,x]=page(W,Y,INK),bh=has.length?366:0,by=FOOT-130;write(x,big(x,p.words,W-M*2,by-bh-90-TOP,206,60),TOP,'#fff');let X=M;for(const i of has){if(i.cut){x.shadowColor='rgba(255,255,255,.42)';x.shadowBlur=22}const w=stand(x,{...i,cut:i.cut},X+(i.cut?edges(i.img)[2]/edges(i.img)[3]*bh/2:137),by,400,bh);x.shadowColor='transparent';x.shadowBlur=0;X+=w+44}
+  const nf=`500 47px ${UI}`,hf=`400 42px ${UI}`,w=W-M-X;T(x,fit(x,b?b.n:house,b?nf:hf,w),X,by-12,b?nf:hf,b?'#fff':'#B5B3AF');T(x,fit(x,a.n,nf,w),X,by-70,nf,'#fff');foot(x,at,'#fff');return out(c)}
+ const [c,x]=page(W,Y,t.bg);
+ if(look==='guess'){const h=big(x,p.today?'What am I wearing?':'What was I wearing?',W-M*2,400,188,120);write(x,h,TOP-20,t.ink,'center');const nt=p.notes.length?big(x,p.notes.join(', '),W-M*2,150,74,48,1.1):null,end=FOOT-130-(nt?nt.h+50:0),top=TOP+h.h+50;
+  if(has.length&&has.every(i=>i.cut))has.forEach((i,k)=>stand(x,i,W/2+(has.length>1?k*400-200:0),end,has.length>1?380:760,Math.min(860,end-top),t.ink));else T(x,'?',W/2,(top+end)/2+240,`400 700px ${SE}`,t.ink,'center');
+  if(nt)write(x,nt,FOOT-120-nt.h,t.ink,'center');foot(x,p.link||'Guess on ffins',t.ink);return out(c)}
+ const h=big(x,name,W-M*2,has.length?430:900,has.length?256:300,96),end=FOOT-130;if(has.length){write(x,h,TOP-20,t.ink,'center');const top=TOP+h.h+30;has.forEach((i,k)=>stand(x,i,W/2+(has.length>1?k*460-230:0),end,has.length>1?440:800,end-top))}
+ else{write(x,h,Y/2-h.h/2-60,t.ink,'center');T(x,house,W/2,Y/2+h.h/2+40,`400 46px ${UI}`,t.mute,'center')}
+ foot(x,at+(p.today?' is wearing ':' wore ')+(b?'these':'this'),t.ink);return out(c)}

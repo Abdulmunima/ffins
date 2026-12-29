@@ -1,1 +1,24 @@
-{"rewrites":[{"source":"/((?!assets/|img/).*)","destination":"/index.html"}]}
+{
+ "functions": {
+  "api/card.js": {
+   "includeFiles": "api/_fonts/*"
+  }
+ },
+ "rewrites": [
+  {
+   "source": "/:k(p|g|l|u|f)/:a",
+   "has": [
+    {
+     "type": "header",
+     "key": "user-agent",
+     "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot|Pinterest|redditbot|SkypeUriPreview|Snapchat|vkShare|Viber|Applebot|Googlebot|bingbot|Iframely|Embedly).*"
+    }
+   ],
+   "destination": "/api/preview?k=:k&a=:a"
+  },
+  {
+   "source": "/((?!assets/|img/|api/).*)",
+   "destination": "/index.html"
+  }
+ ]
+}
