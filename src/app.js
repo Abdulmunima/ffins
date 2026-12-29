@@ -543,8 +543,8 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) ACT.close();
 /* ---------- start ---------- */
 const loadStats = async () => { const s = await db.stats(); if (s) { STATS = Object.fromEntries(s.map(x => [x.frag, x])); draw() } };
 const loadUserFrags = async () => { (await db.userFrags() || []).forEach(addUserFrag) };
-/* the full list lives in the database. A copy stays on the device, so it opens at once and refreshes every half hour */
-const loadCatalog = async () => { let c = null; try { c = JSON.parse(localStorage.getItem('ffins-cat') || 'null') } catch { } if (c) addRows(c.rows); if (c && Date.now() - c.at < 18e5) return;
+/* the full list lives in the database. A copy stays on the device, so it opens at once, and a fresh one replaces it every time the app opens */
+const loadCatalog = async () => { let c = null; try { c = JSON.parse(localStorage.getItem('ffins-cat') || 'null') } catch { } if (c) addRows(c.rows);
   const get = async () => { const rows = await db.catalog(); if (!rows || !rows.length) return; addRows(rows); try { localStorage.setItem('ffins-cat', JSON.stringify({ at: Date.now(), rows })) } catch { } }; if (c) get().then(() => draw()); else await get() };
 async function loadMe() { if (!db.uid) { ME = null; return } ME = await db.mine(); if (ME) Object.assign(LIKES, await db.likeCounts([...ME.logs.map(l => 'l:' + l.id), ...ME.lists.map(l => 't:' + l.id)])) }
 /* confirmed by email link: use the username they already chose */
